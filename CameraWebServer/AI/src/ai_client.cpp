@@ -1,0 +1,159 @@
+#include "ai_client.h"
+#include "ai_config.h"
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <cJSON.h>
+
+#include "../../WIFI/src/wifi.h"
+
+namespace AIClient
+{
+
+// =====================================================
+// JSON Response Parser (Using ESP-IDF cJSON)
+// =====================================================
+static DecisionResult parseResponse(const String& payload)
+{
+    DecisionResult decision;
+    decision.status = AIResponseStatus::ERROR;
+    decision.direction = Direction::NONE;
+
+    cJSON* root = cJSON_Parse(payload.c_str());
+    if (root == nullptr)
+    {
+        Serial.println("[AI Client] JSON parse failed");
+        return decision;
+    }
+
+    cJSON* successItem = cJSON_GetObjectItemCaseSensitive(root, "success");
+    cJSON* statusItem = cJSON_GetObjectItemCaseSensitive(root, "status");
+    cJSON* classItem = cJSON_GetObjectItemCaseSensitive(root, "class");
+    cJSON* directionItem = cJSON_GetObjectItemCaseSensitive(root, "direction");
+
+    // Check if server indicated an internal error or failure
+    if (cJSON_IsBool(successItem) && !cJSON_IsTrue(successItem))
+    {
+        Serial.println("[AI Client] Server returned success=false -> Status: ERROR");
+        cJSON_Delete(root);
+        return decision;
+    }
+
+    if (cJSON_IsString(statusItem) && (statusItem->valuestring != nullptr))
+    {
+        if (strcasecmp(statusItem->valuestring, "ACCEPTED") == 0)
+        {
+            decision.status = AIResponseStatus::ACCEPTED;
+        }
+        else if (strcasecmp(statusItem->valuestring, "REJECT") == 0)
+        {
+            decision.status = AIResponseStatus::REJECT;
+        }
+        else
+        {
+            decision.status = AIResponseStatus::ERROR;
+        }
+    }
+    else
+    {
+        decision.status = AIResponseStatus::ERROR;
+    }
+
+    // Direction mapping
+    if (decision.status == AIResponseStatus::ACCEPTED)
+    {
+        if (cJSON_IsString(directionItem) && (directionItem->valuestring != nullptr))
+        {
+            if (strcasecmp(directionItem->valuestring, "right") == 0)
+            {
+                decision.direction = Direction::RIGHT;
+            }
+            else if (strcasecmp(directionItem->valuestring, "left") == 0)
+            {
+                decision.direction = Direction::LEFT;
+            }
+            else
+            {
+                decision.direction = Direction::NONE;
+            }
+        }
+        else if (cJSON_IsString(classItem) && (classItem->valuestring != nullptr))
+        {
+            // Fallback direction from class name if direction field is omitted
+            if (strcasecmp(classItem->valuestring, "can") == 0)
+            {
+                decision.direction = Direction::RIGHT;
+            }
+            else if (strcasecmp(classItem->valuestring, "glass") == 0)
+            {
+                decision.direction = Direction::LEFT;
+            }
+        }
+
+        // If ACCEPTED but direction is NONE, treat as safe ERROR
+        if (decision.direction == Direction::NONE)
+        {
+            Serial.println("[AI Client] Warning: ACCEPTED response with unknown direction -> Fallback to ERROR");
+            decision.status = AIResponseStatus::ERROR;
+        }
+    }
+
+    cJSON_Delete(root);
+    return decision;
+}
+
+// =====================================================
+// HTTP Client: Request AI Decision from FastAPI
+// =====================================================
+DecisionResult requestDecision()
+{
+    DecisionResult decision;
+    decision.status = AIResponseStatus::ERROR;
+    decision.direction = Direction::NONE;
+
+    if (!WiFiModule::isConnected())
+    {
+        Serial.println("[AI Client] WiFi is disconnected, cannot query FastAPI -> ERROR");
+        return decision;
+    }
+
+    HTTPClient http;
+    http.setTimeout(AIConfig::HTTP_TIMEOUT_MS);
+
+    char url[128];
+    snprintf(url, sizeof(url), "http://%s:%u%s",
+             AIConfig::SERVER_HOST,
+             AIConfig::SERVER_PORT,
+             AIConfig::SCAN_ENDPOINT);
+
+    Serial.printf("[AI Client] Sending inference request to: %s\n", url);
+
+    if (!http.begin(url))
+    {
+        Serial.println("[AI Client] Unable to connect to host -> ERROR");
+        return decision;
+    }
+
+    http.addHeader("Content-Type", "application/json");
+    const int httpCode = http.POST((uint8_t*)nullptr, 0);
+
+    if (httpCode == HTTP_CODE_OK)
+    {
+        const String responsePayload = http.getString();
+        Serial.printf("[AI Client] Response payload: %s\n", responsePayload.c_str());
+        decision = parseResponse(responsePayload);
+    }
+    else
+    {
+        Serial.printf("[AI Client] HTTP request failed with code: %d (%s) -> ERROR\n",
+                      httpCode,
+                      http.errorToString(httpCode).c_str());
+        decision.status = AIResponseStatus::ERROR;
+    }
+
+    http.end();
+    return decision;
+}
+
+} // namespace AIClient

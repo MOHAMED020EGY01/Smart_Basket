@@ -1,0 +1,327 @@
+#include "workflow.h"
+#include "workflow_config.h"
+
+#include <Arduino.h>
+
+#include "../../CONFIG/src/system_config.h"
+#include "../../AI/src/ai_client.h"
+#include "../../AI/src/ai_config.h"
+#include "../../HC-SR04/src/hc.h"
+#include "../../SERVO/src/servo.h"
+#include "../../LCD/src/lcd.h"
+
+namespace Workflow
+{
+
+// =====================================================
+// Internal State Variables
+// =====================================================
+static SystemState currentState = SystemState::READY;
+static unsigned long stateStartTime = 0;
+static DecisionResult lastDecision;
+
+// =====================================================
+// LCD Helper Functions
+// =====================================================
+static void displayReady()
+{
+    LCD::clear();
+    LCD::setCursor(0, 0);
+    LCD::print("Smart Basket");
+    LCD::setCursor(0, 1);
+    LCD::print("Ready");
+}
+
+static void displayScan()
+{
+    LCD::clear();
+    LCD::setCursor(0, 0);
+    LCD::print("SCAN...");
+}
+
+static void displayProcess()
+{
+    LCD::clear();
+    LCD::setCursor(0, 0);
+    LCD::print("PROCESS...");
+}
+
+static void displayAccepted()
+{
+    LCD::clear();
+    LCD::setCursor(0, 0);
+    LCD::print("ACCEPTED");
+}
+
+static void displayReject()
+{
+    LCD::clear();
+    LCD::setCursor(0, 0);
+    LCD::print("REJECT");
+}
+
+static void displayError()
+{
+    LCD::clear();
+    LCD::setCursor(0, 0);
+    LCD::print("ERROR");
+    LCD::setCursor(0, 1);
+    LCD::print("System Failure");
+}
+
+// =====================================================
+// Safe Servo Movement Helpers
+// =====================================================
+static void moveServo2InDirection(Direction dir)
+{
+    // Can -> RIGHT: Servo 2 Forward
+    // Glass -> LEFT: Servo 2 Reverse
+    if (dir == Direction::RIGHT)
+    {
+        ServoModule::forward(2);
+    }
+    else if (dir == Direction::LEFT)
+    {
+        ServoModule::reverse(2);
+    }
+    else
+    {
+        ServoModule::stop(2);
+    }
+}
+
+static void moveServo2InOppositeDirection(Direction dir)
+{
+    if (dir == Direction::RIGHT)
+    {
+        ServoModule::reverse(2);
+    }
+    else if (dir == Direction::LEFT)
+    {
+        ServoModule::forward(2);
+    }
+    else
+    {
+        ServoModule::stop(2);
+    }
+}
+
+static void stopAllServos()
+{
+    ServoModule::stop(1);
+    ServoModule::stop(2);
+}
+
+// =====================================================
+// State Transition Helper
+// =====================================================
+static void transitionTo(SystemState newState)
+{
+    currentState = newState;
+    stateStartTime = millis();
+
+    if (newState == SystemState::READY)
+    {
+        HCModule::enable();
+    }
+    else
+    {
+        HCModule::disable();
+    }
+}
+
+// =====================================================
+// Workflow Public API
+// =====================================================
+void init()
+{
+    displayReady();
+    transitionTo(SystemState::READY);
+}
+
+SystemState getState()
+{
+    return currentState;
+}
+
+void update()
+{
+    const unsigned long now = millis();
+
+    switch (currentState)
+    {
+        // -------------------------------------------------
+        // STATE 1: READY / IDLE
+        // -------------------------------------------------
+        case SystemState::READY:
+        {
+            if (HCModule::wasTriggered())
+            {
+                Serial.println("[WORKFLOW] Trigger detected -> Starting workflow");
+                displayScan();
+                transitionTo(SystemState::SCAN);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 2: SCAN
+        // -------------------------------------------------
+        case SystemState::SCAN:
+        {
+            if (now - stateStartTime >= SystemConfig::SCAN_DISPLAY_MS)
+            {
+                displayProcess();
+                transitionTo(SystemState::PROCESS);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 3: PROCESS & AI DECISION
+        // -------------------------------------------------
+        case SystemState::PROCESS:
+        {
+            lastDecision = AIClient::requestDecision();
+
+            if (lastDecision.status == AIResponseStatus::ACCEPTED)
+            {
+                Serial.printf("[WORKFLOW] AI Decision: ACCEPTED (Direction: %s)\n",
+                              (lastDecision.direction == Direction::RIGHT) ? "RIGHT (Can)" :
+                              (lastDecision.direction == Direction::LEFT) ? "LEFT (Glass)" : "NONE");
+
+                displayAccepted();
+                ServoModule::forward(1);
+                transitionTo(SystemState::SERVO_1_FORWARD);
+            }
+            else if (lastDecision.status == AIResponseStatus::REJECT)
+            {
+                Serial.println("[WORKFLOW] AI Decision: REJECT (Item not accepted)");
+                stopAllServos();
+                displayReject();
+                transitionTo(SystemState::REJECT_DISPLAY);
+            }
+            else // AIResponseStatus::ERROR
+            {
+                Serial.println("[WORKFLOW] AI Decision: ERROR (Network, Camera, Timeout, or Server Failure)");
+                stopAllServos();
+                displayError();
+                transitionTo(SystemState::ERROR_DISPLAY);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 4: SERVO 1 FORWARD (0.9s)
+        // -------------------------------------------------
+        case SystemState::SERVO_1_FORWARD:
+        {
+            if (now - stateStartTime >= WorkflowConfig::SERVO1_FORWARD_MS)
+            {
+                ServoModule::stop(1);
+                transitionTo(SystemState::SERVO_1_PAUSE);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 5: SERVO 1 PAUSE / STOP (1.0s)
+        // -------------------------------------------------
+        case SystemState::SERVO_1_PAUSE:
+        {
+            if (now - stateStartTime >= WorkflowConfig::SERVO1_PAUSE_MS)
+            {
+                ServoModule::reverse(1);
+                transitionTo(SystemState::SERVO_1_REVERSE);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 6: SERVO 1 REVERSE (0.9s)
+        // -------------------------------------------------
+        case SystemState::SERVO_1_REVERSE:
+        {
+            if (now - stateStartTime >= WorkflowConfig::SERVO1_REVERSE_MS)
+            {
+                ServoModule::stop(1);
+
+                // Servo 1 complete -> Begin Servo 2 workflow
+                moveServo2InDirection(lastDecision.direction);
+                transitionTo(SystemState::SERVO_2_MOVE);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 7: SERVO 2 MOVE (1.0s)
+        // -------------------------------------------------
+        case SystemState::SERVO_2_MOVE:
+        {
+            if (now - stateStartTime >= WorkflowConfig::SERVO2_MOVE_MS)
+            {
+                ServoModule::stop(2);
+                transitionTo(SystemState::SERVO_2_PAUSE);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 8: SERVO 2 PAUSE / STOP (0.8s)
+        // -------------------------------------------------
+        case SystemState::SERVO_2_PAUSE:
+        {
+            if (now - stateStartTime >= WorkflowConfig::SERVO2_PAUSE_MS)
+            {
+                moveServo2InOppositeDirection(lastDecision.direction);
+                transitionTo(SystemState::SERVO_2_REVERSE);
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 9: SERVO 2 REVERSE (1.0s)
+        // -------------------------------------------------
+        case SystemState::SERVO_2_REVERSE:
+        {
+            if (now - stateStartTime >= WorkflowConfig::SERVO2_REVERSE_MS)
+            {
+                ServoModule::stop(2);
+                displayReady();
+                transitionTo(SystemState::READY);
+                Serial.println("[WORKFLOW] Workflow finished -> Ready for next item");
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 10: REJECT DISPLAY (2.0s)
+        // -------------------------------------------------
+        case SystemState::REJECT_DISPLAY:
+        {
+            if (now - stateStartTime >= SystemConfig::REJECT_DISPLAY_MS)
+            {
+                displayReady();
+                transitionTo(SystemState::READY);
+                Serial.println("[WORKFLOW] Reject cycle finished -> Ready for next item");
+            }
+            break;
+        }
+
+        // -------------------------------------------------
+        // STATE 11: ERROR DISPLAY (2.5s)
+        // -------------------------------------------------
+        case SystemState::ERROR_DISPLAY:
+        {
+            if (now - stateStartTime >= SystemConfig::ERROR_DISPLAY_MS)
+            {
+                displayReady();
+                transitionTo(SystemState::READY);
+                Serial.println("[WORKFLOW] Error recovery finished -> Ready for next item");
+            }
+            break;
+        }
+    }
+}
+
+} // namespace Workflow
