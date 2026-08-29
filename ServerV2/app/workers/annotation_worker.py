@@ -54,6 +54,38 @@ def annotation_worker_main(
                 })
                 continue
 
+            # If input is an image file, annotate and save single image
+            if video_path.suffix.lower() in [".jpg", ".jpeg", ".png"]:
+                frame = cv2.imread(str(video_path))
+                if frame is None:
+                    err_msg = f"Unable to read image: {video_path}"
+                    result_queue.put({
+                        "type": "annotation_failed",
+                        "job_id": job_id,
+                        "error": err_msg,
+                    })
+                    continue
+
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                results = model.predict(source=frame, conf=confidence, verbose=False)
+                annotated_frame = results[0].plot()
+                cv2.imwrite(str(output_path), annotated_frame)
+
+                if output_path.exists() and output_path.stat().st_size > 0:
+                    result_queue.put({
+                        "type": "annotation_completed",
+                        "job_id": job_id,
+                        "annotated_video": str(output_path),
+                    })
+                    print(f"[ANNOTATION][{job_id}] Successfully generated annotated image: {output_path.name}")
+                else:
+                    result_queue.put({
+                        "type": "annotation_failed",
+                        "job_id": job_id,
+                        "error": "Annotated image output was not created or empty",
+                    })
+                continue
+
             capture = cv2.VideoCapture(str(video_path))
             if not capture.isOpened():
                 err_msg = f"Unable to open video: {video_path}"

@@ -4,7 +4,8 @@ from __future__ import annotations
 import logging
 import uuid
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, status
+from datetime import datetime
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.config import settings
@@ -44,18 +45,14 @@ async def home():
 
 
 @router.api_route("/scan", methods=["POST", "GET"], response_model=ScanResponse, status_code=status.HTTP_200_OK)
-async def scan():
+async def scan(request: Request):
     """
     Synchronous Fast-Path endpoint triggered by ESP32-CAM or UI.
+    Supports both:
+    1. Single JPEG frame upload (Content-Type: image/jpeg or raw JPEG binary in body).
+    2. Stream trigger (empty POST/GET) -> Records stream via FFmpeg.
     
-    Workflow:
-    1. Generates unique job_id.
-    2. Records 2-second stream from ESP32-CAM -> original MP4.
-    3. Enqueues background annotation rendering (non-blocking).
-    4. Enqueues YOLO detection job.
-    5. Asynchronously awaits detection result (non-blocking for FastAPI event loop).
-    6. Evaluates DecisionService (ACCEPTED/REJECT + direction).
-    7. Returns synchronous decision JSON to ESP32-CAM.
+    Both inputs are passed through the exact same detection, annotation, decision, and job tracking pipeline.
     """
     if DETECTION_QUEUE is None or ANNOTATION_QUEUE is None:
         raise HTTPException(
@@ -70,30 +67,48 @@ async def scan():
     job_manager.create_job(job_id)
     detection_future = job_manager.register_detection_future(job_id)
 
-    # Step 2: Record Camera Stream
-    video_path = await camera_service.record_stream(duration=settings.RECORDING_DURATION_SEC)
-    if video_path is None:
-        job_manager.update_recording(job_id, "", success=False, error="Camera stream recording failed")
-        logger.error(f"[API][{job_id}] Camera stream recording failed")
-        return ScanResponse(
-            success=False,
-            job_id=job_id,
-            status=DecisionStatus.REJECT,
-            target_class="other",
-            direction=DecisionDirection.NONE,
-            detail="Camera stream recording failed",
-        )
+    # Step 2: Acquire Input Media (Single Image vs Camera Stream)
+    content_type = request.headers.get("content-type", "").lower()
+    body_bytes = await request.body()
 
-    # Relative URL for static mount /videos
-    relative_video_url = f"/videos/{video_path.name}"
-    job_manager.update_recording(job_id, relative_video_url, success=True)
+    is_single_image = ("image" in content_type) or (body_bytes.startswith(b"\xff\xd8") if len(body_bytes) >= 2 else False)
+
+    if is_single_image and len(body_bytes) > 0:
+        logger.info(f"[API][{job_id}] Processing single JPEG upload ({len(body_bytes)} bytes)")
+        timestamp = datetime.now().strftime("capture_%Y%m%d_%H%M%S")
+        filename = f"{timestamp}_{job_id}.jpg"
+        media_path = settings.IMAGES_DIR / filename
+        settings.IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        media_path.write_bytes(body_bytes)
+
+        relative_media_url = f"/image/{media_path.name}"
+        annotated_output_path = settings.ANALYZED_IMAGES_DIR / f"{media_path.stem}_ai.jpg"
+    else:
+        logger.info(f"[API][{job_id}] Processing stream recording trigger")
+        video_path = await camera_service.record_stream(duration=settings.RECORDING_DURATION_SEC)
+        if video_path is None:
+            job_manager.update_recording(job_id, "", success=False, error="Camera stream recording failed")
+            logger.error(f"[API][{job_id}] Camera stream recording failed")
+            return ScanResponse(
+                success=False,
+                job_id=job_id,
+                status=DecisionStatus.REJECT,
+                target_class="other",
+                direction=DecisionDirection.NONE,
+                detail="Camera stream recording failed",
+            )
+
+        media_path = video_path
+        relative_media_url = f"/videos/{media_path.name}"
+        annotated_output_path = settings.ANALYZED_DIR / f"{media_path.stem}_ai.mp4"
+
+    job_manager.update_recording(job_id, relative_media_url, success=True)
 
     # Step 3: Enqueue Background Annotation (Fire & Forget, fully decoupled)
-    annotated_output_path = settings.ANALYZED_DIR / f"{video_path.stem}_ai.mp4"
     ANNOTATION_QUEUE.put({
         "type": "annotate",
         "job_id": job_id,
-        "video_path": str(video_path),
+        "video_path": str(media_path),
         "output_path": str(annotated_output_path),
     })
     logger.info(f"[API][{job_id}] Enqueued background annotation")
@@ -102,7 +117,7 @@ async def scan():
     DETECTION_QUEUE.put({
         "type": "detect",
         "job_id": job_id,
-        "video_path": str(video_path),
+        "video_path": str(media_path),
     })
     logger.info(f"[API][{job_id}] Enqueued detection job")
 
@@ -118,7 +133,7 @@ async def scan():
             status=DecisionStatus.REJECT,
             target_class="other",
             direction=DecisionDirection.NONE,
-            video=relative_video_url,
+            video=relative_media_url,
             detail=f"Detection failed: {exc}",
         )
 
@@ -134,7 +149,7 @@ async def scan():
         status=decision.status,
         target_class=decision.target_class,
         direction=decision.direction,
-        video=relative_video_url,
+        video=relative_media_url,
     )
 
 

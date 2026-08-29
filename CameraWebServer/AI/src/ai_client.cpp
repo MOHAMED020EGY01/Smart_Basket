@@ -156,4 +156,65 @@ DecisionResult requestDecision()
     return decision;
 }
 
+// =====================================================
+// HTTP Client: Send Single JPEG Frame to FastAPI
+// =====================================================
+DecisionResult sendSingleFrame(const uint8_t* jpegData, size_t jpegSize)
+{
+    DecisionResult decision;
+    decision.status = AIResponseStatus::ERROR;
+    decision.direction = Direction::NONE;
+
+    if (jpegData == nullptr || jpegSize == 0)
+    {
+        Serial.println("[AI Client] Invalid JPEG data buffer -> ERROR");
+        return decision;
+    }
+
+    if (!WiFiModule::isConnected())
+    {
+        Serial.println("[AI Client] WiFi is disconnected, cannot upload image -> ERROR");
+        return decision;
+    }
+
+    HTTPClient http;
+    http.setTimeout(AIConfig::HTTP_TIMEOUT_MS);
+
+    char url[128];
+    snprintf(url, sizeof(url), "http://%s:%u%s",
+             AIConfig::SERVER_HOST,
+             AIConfig::SERVER_PORT,
+             AIConfig::SCAN_ENDPOINT);
+
+    Serial.printf("[AI Client] Uploading single JPEG frame (%u bytes) to: %s\n",
+                  static_cast<unsigned int>(jpegSize), url);
+
+    if (!http.begin(url))
+    {
+        Serial.println("[AI Client] Unable to connect to host -> ERROR");
+        return decision;
+    }
+
+    http.addHeader("Content-Type", "image/jpeg");
+    const int httpCode = http.POST(const_cast<uint8_t*>(jpegData), jpegSize);
+
+    if (httpCode == HTTP_CODE_OK)
+    {
+        const String responsePayload = http.getString();
+        Serial.printf("[AI Client] Response payload: %s\n", responsePayload.c_str());
+        decision = parseResponse(responsePayload);
+    }
+    else
+    {
+        Serial.printf("[AI Client] HTTP POST failed with code: %d (%s) -> ERROR\n",
+                      httpCode,
+                      http.errorToString(httpCode).c_str());
+        decision.status = AIResponseStatus::ERROR;
+    }
+
+    http.end();
+    return decision;
+}
+
 } // namespace AIClient
+

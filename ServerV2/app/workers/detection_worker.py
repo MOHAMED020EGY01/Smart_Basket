@@ -93,10 +93,12 @@ def detection_worker_main(
                 for c in frame_seen_classes:
                     class_frame_counts[c] += 1
 
-            # Determine dominant target class meeting min_detected_frames
+            # Determine dominant target class meeting threshold
+            # For single-image input (total_frames == 1), threshold is 1 detection; for video, min_detected_frames
+            effective_min_frames = 1 if total_frames <= 1 else min_detected_frames
             valid_targets = [
                 c for c, count in class_frame_counts.items()
-                if count >= min_detected_frames
+                if count >= effective_min_frames
             ]
 
             if valid_targets:

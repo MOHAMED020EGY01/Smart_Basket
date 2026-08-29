@@ -21,11 +21,13 @@ namespace WiFiConfig
         500;
 
     // -------------------------------------------------
-    // Static IP Configuration
+    // IP Mode Configuration
     // -------------------------------------------------
-    constexpr bool USE_STATIC_IP = true;
+    // false = DHCP (router/hotspot assigns IP automatically)
+    // true  = Static IP (uses LOCAL_IP, GATEWAY, SUBNET, DNS below)
+    constexpr bool USE_STATIC_IP = false;
 
-    // ESP32-CAM Static IP
+    // ESP32-CAM Static IP (used only when USE_STATIC_IP == true)
     const IPAddress LOCAL_IP(192, 168, 137, 202);
 
     // Network Gateway (e.g. Hotspot or Router IP)

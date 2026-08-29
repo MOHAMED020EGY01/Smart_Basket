@@ -28,6 +28,9 @@ struct DecisionResult
 
 namespace AIClient
 {
-    // Requests AI decision from the FastAPI Python server
+    // Requests AI decision from the FastAPI Python server (Stream mode trigger)
     DecisionResult requestDecision();
+
+    // Sends raw JPEG frame bytes via HTTP POST to FastAPI /scan (Single frame mode)
+    DecisionResult sendSingleFrame(const uint8_t* jpegData, size_t jpegSize);
 }

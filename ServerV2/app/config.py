@@ -16,13 +16,15 @@ logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
 class Settings(BaseSettings):
     # Base directories
     BASE_DIR: Path = BASE_DIR
-    MODEL_DIR: Path = BASE_DIR / "Model"
+    MODEL_DIR: Path = BASE_DIR / "Ai" / "Model" if (BASE_DIR / "Ai" / "Model" / "best.pt").exists() else BASE_DIR / "Model"
     MODEL_PATH: Path = MODEL_DIR / "best.pt"
     VIDEOS_DIR: Path = BASE_DIR / "videos"
     ANALYZED_DIR: Path = VIDEOS_DIR / "analyzed"
+    IMAGES_DIR: Path = BASE_DIR / "image"
+    ANALYZED_IMAGES_DIR: Path = IMAGES_DIR / "analysis"
 
     # ESP32-CAM Configuration
-    ESP32_IP: str = "192.168.137.59"
+    ESP32_IP: str = "192.168.137.6"
     ESP32_PORT: int = 81
     ESP32_STREAM_PATH: str = "/stream"
     
@@ -53,6 +55,8 @@ class Settings(BaseSettings):
         """Ensure all required directories exist."""
         self.VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
         self.ANALYZED_DIR.mkdir(parents=True, exist_ok=True)
+        self.IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        self.ANALYZED_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 settings = Settings()

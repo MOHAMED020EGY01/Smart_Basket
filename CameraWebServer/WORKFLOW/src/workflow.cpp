@@ -6,6 +6,8 @@
 #include "../../CONFIG/src/system_config.h"
 #include "../../AI/src/ai_client.h"
 #include "../../AI/src/ai_config.h"
+#include "../../CAMERA/src/camera.h"
+#include "../../CAMERA/src/camera_config.h"
 #include "../../HC-SR04/src/hc.h"
 #include "../../SERVO/src/servo.h"
 #include "../../LCD/src/lcd.h"
@@ -182,7 +184,41 @@ void update()
         // -------------------------------------------------
         case SystemState::PROCESS:
         {
-            lastDecision = AIClient::requestDecision();
+            if constexpr (CameraConfig::CAMERA_SINGLE_CAPTURE)
+            {
+                Serial.println("[WORKFLOW] Mode: SINGLE CAPTURE -> Capturing 1 JPEG frame");
+                Camera::CameraFrame frame;
+
+                if (!Camera::capture(frame))
+                {
+                    Serial.println("[WORKFLOW] Camera capture failed -> ERROR");
+                    lastDecision.status = AIResponseStatus::ERROR;
+                    lastDecision.direction = Direction::NONE;
+                }
+                else
+                {
+                    if (frame.format != Camera::PixelFormat::JPEG || frame.data == nullptr || frame.size == 0)
+                    {
+                        Serial.println("[WORKFLOW] Invalid frame format or buffer -> ERROR");
+                        Camera::release(frame);
+                        lastDecision.status = AIResponseStatus::ERROR;
+                        lastDecision.direction = Direction::NONE;
+                    }
+                    else
+                    {
+                        Serial.printf("[WORKFLOW] Captured JPEG frame: %u bytes -> Uploading to FastAPI\n",
+                                      static_cast<unsigned int>(frame.size));
+                        lastDecision = AIClient::sendSingleFrame(frame.data, frame.size);
+                        // Release camera frame buffer immediately after server response
+                        Camera::release(frame);
+                    }
+                }
+            }
+            else
+            {
+                Serial.println("[WORKFLOW] Mode: STREAM -> Querying FastAPI /scan");
+                lastDecision = AIClient::requestDecision();
+            }
 
             if (lastDecision.status == AIResponseStatus::ACCEPTED)
             {

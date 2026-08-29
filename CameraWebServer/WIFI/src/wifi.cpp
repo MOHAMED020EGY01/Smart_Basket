@@ -26,8 +26,12 @@ namespace WiFiModule
             }
             else
             {
-                Serial.printf("[WiFi] Static IP configured: %s\n", WiFiConfig::LOCAL_IP.toString().c_str());
+                Serial.printf("[WiFi] Mode: STATIC IP (%s)\n", WiFiConfig::LOCAL_IP.toString().c_str());
             }
+        }
+        else
+        {
+            Serial.println("[WiFi] Mode: DHCP (Automatic IP)");
         }
 
         WiFi.begin(WiFiConfig::SSID, WiFiConfig::PASSWORD);

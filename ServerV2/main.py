@@ -63,8 +63,12 @@ async def result_queue_listener() -> None:
                 raw_annotated_path = result.get("annotated_video")
                 rel_annotated_url = None
                 if raw_annotated_path:
-                    filename = Path(raw_annotated_path).name
-                    rel_annotated_url = f"/videos/analyzed/{filename}"
+                    raw_p = Path(raw_annotated_path)
+                    filename = raw_p.name
+                    if raw_p.suffix.lower() in [".jpg", ".jpeg", ".png"]:
+                        rel_annotated_url = f"/image/analysis/{filename}"
+                    else:
+                        rel_annotated_url = f"/videos/analyzed/{filename}"
 
                 job_manager.update_annotation(
                     job_id,
@@ -192,8 +196,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Mount static files for video previews
+    # Mount static files for video and image previews
     app.mount("/videos", StaticFiles(directory=str(settings.VIDEOS_DIR)), name="videos")
+    app.mount("/image", StaticFiles(directory=str(settings.IMAGES_DIR)), name="image")
 
     # Register API routes
     app.include_router(router)

@@ -8,6 +8,13 @@
 
 namespace CameraConfig
 {
+    // =================================================
+    // Camera Capture Mode Configuration
+    // =================================================
+    // false = Stream mode (MJPEG streaming via /stream)
+    // true  = Single frame capture mode (POST raw JPEG bytes to FastAPI /scan)
+    constexpr bool CAMERA_SINGLE_CAPTURE = true;
+
     constexpr uint32_t XCLK_FREQUENCY_HZ = 20000000;
 
     constexpr pixformat_t PIXEL_FORMAT =
