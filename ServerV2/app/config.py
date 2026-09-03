@@ -16,15 +16,21 @@ logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
 class Settings(BaseSettings):
     # Base directories
     BASE_DIR: Path = BASE_DIR
-    MODEL_DIR: Path = BASE_DIR / "Ai" / "Model" if (BASE_DIR / "Ai" / "Model" / "best.pt").exists() else BASE_DIR / "Model"
-    MODEL_PATH: Path = MODEL_DIR / "best.pt"
+    MODEL_DIR: Path = BASE_DIR / "Ai" / "Model" if (BASE_DIR / "Ai" / "Model").exists() else BASE_DIR / "Model"
+    MODEL_PATH: Path = (
+        MODEL_DIR / "yoloe-26x-seg-pf.pt"
+        if (MODEL_DIR / "yoloe-26x-seg-pf.pt").exists()
+        else MODEL_DIR / "best.pt"
+    )
     VIDEOS_DIR: Path = BASE_DIR / "videos"
     ANALYZED_DIR: Path = VIDEOS_DIR / "analyzed"
     IMAGES_DIR: Path = BASE_DIR / "image"
-    ANALYZED_IMAGES_DIR: Path = IMAGES_DIR / "analysis"
+    ANALYSIS_DIR: Path = IMAGES_DIR / "analysis"
+    ANALYZED_IMAGES_DIR: Path = ANALYSIS_DIR / "images"
+    LABELS_DIR: Path = ANALYSIS_DIR / "labels"
 
     # ESP32-CAM Configuration
-    ESP32_IP: str = "192.168.137.6"
+    ESP32_IP: str = "192.168.137.36"
     ESP32_PORT: int = 81
     ESP32_STREAM_PATH: str = "/stream"
     
@@ -39,7 +45,11 @@ class Settings(BaseSettings):
     # Detection & Decision Rules
     AI_CONFIDENCE: float = 0.50
     MIN_DETECTED_FRAMES: int = 3
-    TARGET_CLASSES: set[str] = {"can", "glass"}
+    TARGET_CLASSES: set[str] = {"bubble tea", "glass"}
+    CLASS_OUTPUT_MAPPING: dict[str, str] = {
+        "bubble tea": "can",
+        "glass": "glass",
+    }
 
     # Server Configuration
     HOST: str = "0.0.0.0"
@@ -56,7 +66,9 @@ class Settings(BaseSettings):
         self.VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
         self.ANALYZED_DIR.mkdir(parents=True, exist_ok=True)
         self.IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        self.ANALYSIS_DIR.mkdir(parents=True, exist_ok=True)
         self.ANALYZED_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        self.LABELS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 settings = Settings()

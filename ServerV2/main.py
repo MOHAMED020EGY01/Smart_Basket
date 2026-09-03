@@ -66,7 +66,7 @@ async def result_queue_listener() -> None:
                     raw_p = Path(raw_annotated_path)
                     filename = raw_p.name
                     if raw_p.suffix.lower() in [".jpg", ".jpeg", ".png"]:
-                        rel_annotated_url = f"/image/analysis/{filename}"
+                        rel_annotated_url = f"/image/analysis/images/{filename}"
                     else:
                         rel_annotated_url = f"/videos/analyzed/{filename}"
 
@@ -106,6 +106,7 @@ def start_workers() -> None:
             settings.AI_CONFIDENCE,
             settings.MIN_DETECTED_FRAMES,
             settings.TARGET_CLASSES,
+            settings.CLASS_OUTPUT_MAPPING,
         ),
         daemon=True,
     )
@@ -120,6 +121,7 @@ def start_workers() -> None:
             RESULT_QUEUE,
             str(settings.MODEL_PATH),
             settings.AI_CONFIDENCE,
+            settings.TARGET_CLASSES,
         ),
         daemon=True,
     )

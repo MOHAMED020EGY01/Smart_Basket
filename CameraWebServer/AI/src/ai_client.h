@@ -13,16 +13,24 @@ enum class AIResponseStatus
     ERROR     // Network, timeout, camera, server 5xx, or JSON parse failure
 };
 
+enum class TargetClass
+{
+    CAN,
+    GLASS,
+    OTHER
+};
+
 enum class Direction
 {
-    RIGHT, // Can
-    LEFT,  // Glass
+    RIGHT, // Can (Servo 1)
+    LEFT,  // Glass (Servo 2)
     NONE   // Other / No target / Reject / Error
 };
 
 struct DecisionResult
 {
     AIResponseStatus status = AIResponseStatus::ERROR;
+    TargetClass targetClass = TargetClass::OTHER;
     Direction direction = Direction::NONE;
 };
 

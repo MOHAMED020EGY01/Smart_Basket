@@ -82,7 +82,9 @@ async def scan(request: Request):
         media_path.write_bytes(body_bytes)
 
         relative_media_url = f"/image/{media_path.name}"
-        annotated_output_path = settings.ANALYZED_IMAGES_DIR / f"{media_path.stem}_ai.jpg"
+        # Same filename under image/analysis/images/
+        settings.ANALYZED_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        annotated_output_path = settings.ANALYZED_IMAGES_DIR / filename
     else:
         logger.info(f"[API][{job_id}] Processing stream recording trigger")
         video_path = await camera_service.record_stream(duration=settings.RECORDING_DURATION_SEC)

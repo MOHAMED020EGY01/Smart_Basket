@@ -12,12 +12,14 @@ namespace AIClient
 {
 
 // =====================================================
+// =====================================================
 // JSON Response Parser (Using ESP-IDF cJSON)
 // =====================================================
 static DecisionResult parseResponse(const String& payload)
 {
     DecisionResult decision;
     decision.status = AIResponseStatus::ERROR;
+    decision.targetClass = TargetClass::OTHER;
     decision.direction = Direction::NONE;
 
     cJSON* root = cJSON_Parse(payload.c_str());
@@ -40,6 +42,23 @@ static DecisionResult parseResponse(const String& payload)
         return decision;
     }
 
+    // Parse class if available
+    if (cJSON_IsString(classItem) && (classItem->valuestring != nullptr))
+    {
+        if (strcasecmp(classItem->valuestring, "can") == 0)
+        {
+            decision.targetClass = TargetClass::CAN;
+        }
+        else if (strcasecmp(classItem->valuestring, "glass") == 0)
+        {
+            decision.targetClass = TargetClass::GLASS;
+        }
+        else
+        {
+            decision.targetClass = TargetClass::OTHER;
+        }
+    }
+
     if (cJSON_IsString(statusItem) && (statusItem->valuestring != nullptr))
     {
         if (strcasecmp(statusItem->valuestring, "ACCEPTED") == 0)
@@ -60,7 +79,7 @@ static DecisionResult parseResponse(const String& payload)
         decision.status = AIResponseStatus::ERROR;
     }
 
-    // Direction mapping
+    // Direction & Class Validation for ACCEPTED decisions
     if (decision.status == AIResponseStatus::ACCEPTED)
     {
         if (cJSON_IsString(directionItem) && (directionItem->valuestring != nullptr))
@@ -78,24 +97,32 @@ static DecisionResult parseResponse(const String& payload)
                 decision.direction = Direction::NONE;
             }
         }
-        else if (cJSON_IsString(classItem) && (classItem->valuestring != nullptr))
+
+        // Fallback matching between targetClass and direction
+        if (decision.targetClass == TargetClass::CAN && decision.direction == Direction::NONE)
         {
-            // Fallback direction from class name if direction field is omitted
-            if (strcasecmp(classItem->valuestring, "can") == 0)
-            {
-                decision.direction = Direction::RIGHT;
-            }
-            else if (strcasecmp(classItem->valuestring, "glass") == 0)
-            {
-                decision.direction = Direction::LEFT;
-            }
+            decision.direction = Direction::RIGHT;
+        }
+        else if (decision.targetClass == TargetClass::GLASS && decision.direction == Direction::NONE)
+        {
+            decision.direction = Direction::LEFT;
         }
 
-        // If ACCEPTED but direction is NONE, treat as safe ERROR
-        if (decision.direction == Direction::NONE)
+        if (decision.direction == Direction::RIGHT && decision.targetClass == TargetClass::OTHER)
         {
-            Serial.println("[AI Client] Warning: ACCEPTED response with unknown direction -> Fallback to ERROR");
+            decision.targetClass = TargetClass::CAN;
+        }
+        else if (decision.direction == Direction::LEFT && decision.targetClass == TargetClass::OTHER)
+        {
+            decision.targetClass = TargetClass::GLASS;
+        }
+
+        // If ACCEPTED but targetClass is OTHER or direction is NONE, treat as safe ERROR
+        if (decision.targetClass == TargetClass::OTHER || decision.direction == Direction::NONE)
+        {
+            Serial.println("[AI Client] Warning: ACCEPTED response without valid Can/Glass class -> Fallback to ERROR");
             decision.status = AIResponseStatus::ERROR;
+            decision.direction = Direction::NONE;
         }
     }
 

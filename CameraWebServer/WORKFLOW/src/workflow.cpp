@@ -74,38 +74,14 @@ static void displayError()
 // =====================================================
 // Safe Servo Movement Helpers
 // =====================================================
-static void moveServo2InDirection(Direction dir)
+static void moveServo2Forward()
 {
-    // Can -> RIGHT: Servo 2 Forward
-    // Glass -> LEFT: Servo 2 Reverse
-    if (dir == Direction::RIGHT)
-    {
-        ServoModule::forward(2);
-    }
-    else if (dir == Direction::LEFT)
-    {
-        ServoModule::reverse(2);
-    }
-    else
-    {
-        ServoModule::stop(2);
-    }
+    ServoModule::forward(2);
 }
 
-static void moveServo2InOppositeDirection(Direction dir)
+static void moveServo2Reverse()
 {
-    if (dir == Direction::RIGHT)
-    {
-        ServoModule::reverse(2);
-    }
-    else if (dir == Direction::LEFT)
-    {
-        ServoModule::forward(2);
-    }
-    else
-    {
-        ServoModule::stop(2);
-    }
+    ServoModule::reverse(2);
 }
 
 static void stopAllServos()
@@ -222,24 +198,38 @@ void update()
 
             if (lastDecision.status == AIResponseStatus::ACCEPTED)
             {
-                Serial.printf("[WORKFLOW] AI Decision: ACCEPTED (Direction: %s)\n",
-                              (lastDecision.direction == Direction::RIGHT) ? "RIGHT (Can)" :
-                              (lastDecision.direction == Direction::LEFT) ? "LEFT (Glass)" : "NONE");
-
                 displayAccepted();
-                ServoModule::forward(1);
-                transitionTo(SystemState::SERVO_1_FORWARD);
+
+                if (lastDecision.targetClass == TargetClass::CAN || lastDecision.direction == Direction::RIGHT)
+                {
+                    Serial.println("[WORKFLOW] Item: CAN -> Running SERVO 1 ONLY");
+                    ServoModule::forward(1);
+                    transitionTo(SystemState::SERVO_1_FORWARD);
+                }
+                else if (lastDecision.targetClass == TargetClass::GLASS || lastDecision.direction == Direction::LEFT)
+                {
+                    Serial.println("[WORKFLOW] Item: GLASS -> Running SERVO 2 ONLY");
+                    moveServo2Forward();
+                    transitionTo(SystemState::SERVO_2_MOVE);
+                }
+                else
+                {
+                    Serial.println("[WORKFLOW] Unknown ACCEPTED item -> No servo movement (REJECT fallback)");
+                    stopAllServos();
+                    displayReject();
+                    transitionTo(SystemState::REJECT_DISPLAY);
+                }
             }
             else if (lastDecision.status == AIResponseStatus::REJECT)
             {
-                Serial.println("[WORKFLOW] AI Decision: REJECT (Item not accepted)");
+                Serial.println("[WORKFLOW] AI Decision: REJECT (Item not accepted) -> NO SERVO MOVEMENT");
                 stopAllServos();
                 displayReject();
                 transitionTo(SystemState::REJECT_DISPLAY);
             }
             else // AIResponseStatus::ERROR
             {
-                Serial.println("[WORKFLOW] AI Decision: ERROR (Network, Camera, Timeout, or Server Failure)");
+                Serial.println("[WORKFLOW] AI Decision: ERROR (Network, Camera, Timeout, or Server Failure) -> NO SERVO MOVEMENT");
                 stopAllServos();
                 displayError();
                 transitionTo(SystemState::ERROR_DISPLAY);
@@ -248,7 +238,7 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 4: SERVO 1 FORWARD (0.9s)
+        // STATE 4: SERVO 1 FORWARD (0.9s) - CAN ONLY
         // -------------------------------------------------
         case SystemState::SERVO_1_FORWARD:
         {
@@ -261,7 +251,7 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 5: SERVO 1 PAUSE / STOP (1.0s)
+        // STATE 5: SERVO 1 PAUSE / STOP (1.0s) - CAN ONLY
         // -------------------------------------------------
         case SystemState::SERVO_1_PAUSE:
         {
@@ -274,23 +264,22 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 6: SERVO 1 REVERSE (0.9s)
+        // STATE 6: SERVO 1 REVERSE (0.9s) - CAN ONLY
         // -------------------------------------------------
         case SystemState::SERVO_1_REVERSE:
         {
             if (now - stateStartTime >= WorkflowConfig::SERVO1_REVERSE_MS)
             {
                 ServoModule::stop(1);
-
-                // Servo 1 complete -> Begin Servo 2 workflow
-                moveServo2InDirection(lastDecision.direction);
-                transitionTo(SystemState::SERVO_2_MOVE);
+                displayReady();
+                transitionTo(SystemState::READY);
+                Serial.println("[WORKFLOW] Servo 1 (Can) finished -> Ready for next item");
             }
             break;
         }
 
         // -------------------------------------------------
-        // STATE 7: SERVO 2 MOVE (1.0s)
+        // STATE 7: SERVO 2 MOVE (1.0s) - GLASS ONLY
         // -------------------------------------------------
         case SystemState::SERVO_2_MOVE:
         {
@@ -303,20 +292,20 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 8: SERVO 2 PAUSE / STOP (0.8s)
+        // STATE 8: SERVO 2 PAUSE / STOP (0.8s) - GLASS ONLY
         // -------------------------------------------------
         case SystemState::SERVO_2_PAUSE:
         {
             if (now - stateStartTime >= WorkflowConfig::SERVO2_PAUSE_MS)
             {
-                moveServo2InOppositeDirection(lastDecision.direction);
+                moveServo2Reverse();
                 transitionTo(SystemState::SERVO_2_REVERSE);
             }
             break;
         }
 
         // -------------------------------------------------
-        // STATE 9: SERVO 2 REVERSE (1.0s)
+        // STATE 9: SERVO 2 REVERSE (1.0s) - GLASS ONLY
         // -------------------------------------------------
         case SystemState::SERVO_2_REVERSE:
         {
@@ -325,7 +314,7 @@ void update()
                 ServoModule::stop(2);
                 displayReady();
                 transitionTo(SystemState::READY);
-                Serial.println("[WORKFLOW] Workflow finished -> Ready for next item");
+                Serial.println("[WORKFLOW] Servo 2 (Glass) finished -> Ready for next item");
             }
             break;
         }
