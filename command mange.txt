@@ -1,0 +1,19 @@
+# رفع فيرموير ESP32-CAM (وصّل GPIO0 بـ GND الأول، وبعدين اضغط RST)
+.\manage.ps1 -Action flash-cam
+.\manage.ps1 -Action flash-cam -Port COM3
+
+# رفع فيرموير ESP32-WROOM (auto-reset عادي)
+.\manage.ps1 -Action flash-main
+.\manage.ps1 -Action flash-main -Port COM3
+
+# تشغيل السيرفر
+.\manage.ps1 -Action run-prod      # إنتاج (YOLO26 + الهاردوير) → http://localhost:8000/dashboard
+.\manage.ps1 -Action run-test      # محاكاة بدون هاردوير → http://localhost:8000/test
+
+# مساعدة
+.\manage.ps1 -Action help
+.\manage.ps1                       # نفس help (الافتراضي)
+
+# اختصار: بدون -Action و -Port
+.\manage.ps1 flash-cam COM3
+.\manage.ps1 run-test

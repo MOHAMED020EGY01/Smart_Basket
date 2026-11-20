@@ -1,106 +1,101 @@
-# =====================================================
-# Python & Bytecode
-# =====================================================
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+# =============================================================================
+# .gitignore — Smart Cart AI Recycling System
+# =============================================================================
 
-# Virtual Environments
-venv/
-.venv/
-env/
-.env/
-ENV/
-env.bak/
-venv.bak/
-
-# Environment Variables & Secrets
+# ── Secrets (NEVER commit) ────────────────────────────────────────────────────
+secrets.h
+**/secrets.h
+*.env
 .env
 .env.*
 !.env.example
 
-# IDEs & Editors
-.vscode/
-.idea/
-*.sublime-project
-*.sublime-workspace
-.project
-.settings/
+# ── PlatformIO Build Artifacts ────────────────────────────────────────────────
+.pio/
+firmware_main/.pio/
+firmware_cam/.pio/
+Testing/**/.pio/
 
-# Operating System Files
-.DS_Store
-Thumbs.db
-ehthumbs.db
-[Dd]esktop.ini
-$RECYCLE.BIN/
+# ── Python — Server (ServerV3) ────────────────────────────────────────────────
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
 
-# Logs & Databases
-*.log
-*.sqlite
-*.sqlite3
-*.db
+# Virtual environments
+venv/
+.venv/
+env/
+ServerV3/venv/
+ServerV3/.venv/
 
-# =====================================================
-# Machine Learning & AI Models (Weights & Large Files)
-# =====================================================
+# ── AI Model Weights (large binary files) ────────────────────────────────────
 *.pt
-*.pth
 *.onnx
-*.bin
-*.ts
 *.engine
 *.tflite
-*.weights
-*.h5
-*.hdf5
-*.safetensors
-mobileclip_blt.ts
-mobileclip2_b.ts
-ServerV2/Ai/
+# Keep the placeholder / readme if exists
+!Ai/Model/.gitkeep
+!Ai/Model/README.md
 
-# =====================================================
-# Server Artifacts & Uploads
-# =====================================================
-ServerV2/image/
-ServerV2/images/
-ServerV2/videos/
-ServerV2/video/
+# ── Fleet Database & Runtime Data ─────────────────────────────────────────────
+ServerV3/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 
-# =====================================================
-# Arduino & Embedded / ESP32 Build Outputs
-# =====================================================
-.pio/
-.pioenvs/
-.piolibdeps/
+# Scan images & inference logs (can be large)
+ServerV3/data/scans/
+data/scans/
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+ServerV3/logs/
+
+# ── IDE & Editor ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.code-workspace
+*.suo
+*.user
+
+# ── OS Generated ──────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ── Node / Frontend (if any web UI build artifacts) ──────────────────────────
+node_modules/
+dist/
 build/
-*.hex
+.next/
+.nuxt/
+*.tsbuildinfo
+
+# ── PlatformIO Core (global cache) ────────────────────────────────────────────
+.pio/
+libdeps/
+
+# ── Compiled / Binary ─────────────────────────────────────────────────────────
 *.bin
 *.elf
-*.bin.gz
+*.hex
 *.map
+# Exception: keep partition CSV
+!firmware_cam/partitions.csv
 
-# =====================================================
-# Documentation & Screenshots (Local)
-# =====================================================
-/Docs/
-*.png
-*.jpg
-*.jpeg
+# ── Testing artifacts ─────────────────────────────────────────────────────────
+Testing/**/.pio/
+Testing/**/libdeps/
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+*.tmp
+*.bak
+*.swp
+*~

@@ -1,0 +1,11 @@
+/__pycache__
+*.pyc
+*.pt
+*.ts
+.env
+/_removed_old/
+/videos/
+/images/
+/image/
+test_results.json
+/reports/

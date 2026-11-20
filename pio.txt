@@ -1,0 +1,44 @@
+# مشروع
+pio project init --board esp32dev        # مشروع جديد
+pio project init -b uno --ide vscode
+pio project config                       # عرض platformio.ini
+
+# بناء ورفع
+pio run                                  # build
+pio run -t upload                        # build + upload
+pio run -t clean                         # تنظيف
+pio run -e esp32dev                      # environment معين
+pio run -e esp32dev -t upload
+pio run -t uploadfs                      # رفع filesystem (SPIFFS/LittleFS)
+pio run -t erase                         # مسح الفلاش
+pio run -t compiledb                     # compile_commands.json
+
+# Serial
+pio device list                          # البورتات
+pio device monitor                       # مونيتور
+pio device monitor -b 115200 -p COM3
+pio device monitor --filter esp32_exception_decoder
+
+# مكتبات
+pio pkg search "dht"
+pio pkg install -l "adafruit/DHT sensor library"
+pio pkg list
+pio pkg update
+pio pkg uninstall -l "اسم_المكتبة"
+# القديم: pio lib search / install / list / update
+
+# بوردات وplatforms
+pio boards esp32                         # بحث عن بورد
+pio platform list
+pio platform install espressif32
+pio platform update
+
+# اختبار وفحص
+pio test
+pio test -e native
+pio check                                # static analysis
+
+# نظام
+pio system info
+pio upgrade                              # تحديث PIO نفسه
+pio --version
