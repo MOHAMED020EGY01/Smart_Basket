@@ -35,20 +35,21 @@ def detection_worker_main(
         print(f"[DETECTION] FATAL: Failed to load model {model_path}: {exc}")
         return
 
-    # Build mapping from model class ID -> canonical target class name ('bubble tea', 'glass')
+    # For open-vocabulary YOLOE models, configure target prompts via set_classes
+    if hasattr(model, "set_classes"):
+        prompt_list = sorted(list(target_classes))
+        model.set_classes(prompt_list)
+        print(f"[DETECTION] YOLOE classes: {model.names}")
+
+    # Build mapping from model class ID -> target prompt name
     id_to_target: dict[int, str] = {}
     for cid, cname in model.names.items():
-        cname_lower = cname.lower().strip()
+        cname_lower = str(cname).lower().strip()
         if cname_lower in target_classes:
             id_to_target[cid] = cname_lower
-        elif "bubble tea" in target_classes and cname_lower == "bubble tea":
-            id_to_target[cid] = "bubble tea"
-        elif "glass" in target_classes and (cname_lower == "glass" or cname_lower.endswith(" glass") or cname_lower.startswith("glass ")):
-            if cname_lower not in ("glasses", "sunglasses", "3d glasses", "aviator sunglasses"):
-                id_to_target[cid] = "glass"
 
     target_cids = list(id_to_target.keys())
-    print(f"[DETECTION] Filtered target class IDs ({len(target_cids)}): {id_to_target}")
+    print(f"[DETECTION] Target class IDs ({len(target_cids)}): {id_to_target}")
 
     while True:
         try:
@@ -100,19 +101,9 @@ def detection_worker_main(
                 for idx, box in enumerate(result.boxes):
                     conf = float(box.conf[0])
                     class_id = int(box.cls[0])
-                    raw_name = str(model.names.get(class_id, "")).strip().lower()
+                    class_name = id_to_target.get(class_id)
 
-                    # Match canonical target class
-                    class_name = None
-                    if raw_name in target_classes:
-                        class_name = raw_name
-                    elif "bubble tea" in target_classes and raw_name == "bubble tea":
-                        class_name = "bubble tea"
-                    elif "glass" in target_classes and (raw_name == "glass" or raw_name.endswith(" glass") or raw_name.startswith("glass ")):
-                        if raw_name not in ("glasses", "sunglasses", "3d glasses", "aviator sunglasses"):
-                            class_name = "glass"
-
-                    if not class_name or class_name not in target_classes:
+                    if not class_name:
                         continue
 
                     if conf < confidence:

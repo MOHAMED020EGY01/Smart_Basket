@@ -15,4 +15,8 @@ namespace ServoConfig
 
     constexpr uint32_t FORWARD_PULSE_US = 1900;
     constexpr uint32_t REVERSE_PULSE_US = 1100;
+
+    // Movement Sequence Timings
+    constexpr unsigned long ROTATE_DURATION_MS = 5000;
+    constexpr unsigned long STOP_DURATION_MS   = 3000;
 }

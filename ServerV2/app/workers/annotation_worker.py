@@ -33,20 +33,22 @@ def annotation_worker_main(
         print(f"[ANNOTATION] FATAL: Failed to load model {model_path}: {exc}")
         return
 
-    # Build mapping from model class ID -> canonical target class name ('bubble tea', 'glass')
+    # For open-vocabulary YOLOE models, configure target prompts via set_classes
+    if target_classes and hasattr(model, "set_classes"):
+        prompt_list = sorted(list(target_classes))
+        model.set_classes(prompt_list)
+        print(f"[ANNOTATION] YOLOE classes: {model.names}")
+
+    # Build mapping from model class ID -> target prompt name
     id_to_target: dict[int, str] = {}
     if target_classes:
         for cid, cname in model.names.items():
-            cname_lower = cname.lower().strip()
+            cname_lower = str(cname).lower().strip()
             if cname_lower in target_classes:
                 id_to_target[cid] = cname_lower
-            elif "bubble tea" in target_classes and cname_lower == "bubble tea":
-                id_to_target[cid] = "bubble tea"
-            elif "glass" in target_classes and (cname_lower == "glass" or cname_lower.endswith(" glass") or cname_lower.startswith("glass ")):
-                if cname_lower not in ("glasses", "sunglasses", "3d glasses", "aviator sunglasses"):
-                    id_to_target[cid] = "glass"
 
     target_cids = list(id_to_target.keys()) if id_to_target else None
+    print(f"[ANNOTATION] Target class IDs ({len(target_cids) if target_cids else 0}): {id_to_target}")
 
     while True:
         try:

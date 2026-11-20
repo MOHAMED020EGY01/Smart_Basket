@@ -20,8 +20,8 @@ namespace CameraConfig
     constexpr pixformat_t PIXEL_FORMAT =
         PIXFORMAT_JPEG;
 
-    constexpr framesize_t FRAME_SIZE =
-        FRAMESIZE_VGA;
+    constexpr framesize_t FRAME_SIZE = FRAMESIZE_SVGA;
+        // FRAMESIZE_VGA;
 
     constexpr int JPEG_QUALITY = 10;
 

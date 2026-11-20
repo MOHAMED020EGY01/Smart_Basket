@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     BASE_DIR: Path = BASE_DIR
     MODEL_DIR: Path = BASE_DIR / "Ai" / "Model" if (BASE_DIR / "Ai" / "Model").exists() else BASE_DIR / "Model"
     MODEL_PATH: Path = (
-        MODEL_DIR / "yoloe-26x-seg-pf.pt"
-        if (MODEL_DIR / "yoloe-26x-seg-pf.pt").exists()
+        MODEL_DIR / "yoloe-26x-seg.pt"
+        if (MODEL_DIR / "yoloe-26x-seg.pt").exists()
         else MODEL_DIR / "best.pt"
     )
     VIDEOS_DIR: Path = BASE_DIR / "videos"
@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     LABELS_DIR: Path = ANALYSIS_DIR / "labels"
 
     # ESP32-CAM Configuration
-    ESP32_IP: str = "192.168.137.36"
+    ESP32_IP: str = "192.168.137.2"
     ESP32_PORT: int = 81
     ESP32_STREAM_PATH: str = "/stream"
     
@@ -45,10 +45,21 @@ class Settings(BaseSettings):
     # Detection & Decision Rules
     AI_CONFIDENCE: float = 0.50
     MIN_DETECTED_FRAMES: int = 3
-    TARGET_CLASSES: set[str] = {"bubble tea", "glass"}
+    TARGET_CLASSES: set[str] = {
+        "bubble tea",
+        "cup",
+        "glass bottle",
+        "glass jar",
+        "glass container",
+        "drinking glass",
+    }
     CLASS_OUTPUT_MAPPING: dict[str, str] = {
         "bubble tea": "can",
-        "glass": "glass",
+        "cup": "glass",
+        "glass bottle": "glass",
+        "glass jar": "glass",
+        "glass container": "glass",
+        "drinking glass": "glass",
     }
 
     # Server Configuration

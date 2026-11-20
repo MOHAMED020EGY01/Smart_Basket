@@ -72,16 +72,26 @@ static void displayError()
 }
 
 // =====================================================
-// Safe Servo Movement Helpers
+// Safe Servo Movement Helpers (OPEN -> Reverse, CLOSE -> Forward)
 // =====================================================
-static void moveServo2Forward()
+static void moveServo1Open()
 {
-    ServoModule::forward(2);
+    ServoModule::reverse(1);
 }
 
-static void moveServo2Reverse()
+static void moveServo1Close()
+{
+    ServoModule::forward(1);
+}
+
+static void moveServo2Open()
 {
     ServoModule::reverse(2);
+}
+
+static void moveServo2Close()
+{
+    ServoModule::forward(2);
 }
 
 static void stopAllServos()
@@ -202,14 +212,14 @@ void update()
 
                 if (lastDecision.targetClass == TargetClass::CAN || lastDecision.direction == Direction::RIGHT)
                 {
-                    Serial.println("[WORKFLOW] Item: CAN -> Running SERVO 1 ONLY");
-                    ServoModule::forward(1);
+                    Serial.println("[WORKFLOW] Item: CAN -> Running SERVO 1 ONLY (OPEN)");
+                    moveServo1Open();
                     transitionTo(SystemState::SERVO_1_FORWARD);
                 }
                 else if (lastDecision.targetClass == TargetClass::GLASS || lastDecision.direction == Direction::LEFT)
                 {
-                    Serial.println("[WORKFLOW] Item: GLASS -> Running SERVO 2 ONLY");
-                    moveServo2Forward();
+                    Serial.println("[WORKFLOW] Item: GLASS -> Running SERVO 2 ONLY (OPEN)");
+                    moveServo2Open();
                     transitionTo(SystemState::SERVO_2_MOVE);
                 }
                 else
@@ -238,7 +248,7 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 4: SERVO 1 FORWARD (0.9s) - CAN ONLY
+        // STATE 4: SERVO 1 OPEN (5.0s) - CAN ONLY
         // -------------------------------------------------
         case SystemState::SERVO_1_FORWARD:
         {
@@ -251,20 +261,20 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 5: SERVO 1 PAUSE / STOP (1.0s) - CAN ONLY
+        // STATE 5: SERVO 1 PAUSE / STOP (3.0s) - CAN ONLY
         // -------------------------------------------------
         case SystemState::SERVO_1_PAUSE:
         {
             if (now - stateStartTime >= WorkflowConfig::SERVO1_PAUSE_MS)
             {
-                ServoModule::reverse(1);
+                moveServo1Close();
                 transitionTo(SystemState::SERVO_1_REVERSE);
             }
             break;
         }
 
         // -------------------------------------------------
-        // STATE 6: SERVO 1 REVERSE (0.9s) - CAN ONLY
+        // STATE 6: SERVO 1 CLOSE (5.0s) - CAN ONLY
         // -------------------------------------------------
         case SystemState::SERVO_1_REVERSE:
         {
@@ -279,7 +289,7 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 7: SERVO 2 MOVE (1.0s) - GLASS ONLY
+        // STATE 7: SERVO 2 OPEN (5.0s) - GLASS ONLY
         // -------------------------------------------------
         case SystemState::SERVO_2_MOVE:
         {
@@ -292,20 +302,20 @@ void update()
         }
 
         // -------------------------------------------------
-        // STATE 8: SERVO 2 PAUSE / STOP (0.8s) - GLASS ONLY
+        // STATE 8: SERVO 2 PAUSE / STOP (3.0s) - GLASS ONLY
         // -------------------------------------------------
         case SystemState::SERVO_2_PAUSE:
         {
             if (now - stateStartTime >= WorkflowConfig::SERVO2_PAUSE_MS)
             {
-                moveServo2Reverse();
+                moveServo2Close();
                 transitionTo(SystemState::SERVO_2_REVERSE);
             }
             break;
         }
 
         // -------------------------------------------------
-        // STATE 9: SERVO 2 REVERSE (1.0s) - GLASS ONLY
+        // STATE 9: SERVO 2 CLOSE (5.0s) - GLASS ONLY
         // -------------------------------------------------
         case SystemState::SERVO_2_REVERSE:
         {

@@ -33,8 +33,8 @@ class DecisionService:
 
         target_class = detection.target_class.strip().lower()
 
-        if target_class in ("bubble tea", "can"):
-            logger.info(f"[DECISION] ACCEPTED - {target_class} detected with confidence={detection.confidence:.2f}, frames={detection.frames} -> RIGHT (can)")
+        if target_class == "can":
+            logger.info(f"[DECISION] ACCEPTED - can detected with confidence={detection.confidence:.2f}, frames={detection.frames} -> RIGHT (can)")
             return DecisionResult(
                 status=DecisionStatus.ACCEPTED,
                 target_class="can",
