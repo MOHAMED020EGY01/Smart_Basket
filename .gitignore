@@ -12,11 +12,11 @@ secrets.h
 
 # ── PlatformIO Build Artifacts ────────────────────────────────────────────────
 .pio/
-firmware_main/.pio/
-firmware_cam/.pio/
-Testing/**/.pio/
+**/. pio/
+libdeps/
+**/libdeps/
 
-# ── Python — Server (ServerV3) ────────────────────────────────────────────────
+# ── Python — Bytecode & Cache ─────────────────────────────────────────────────
 __pycache__/
 **/__pycache__/
 *.py[cod]
@@ -24,38 +24,58 @@ __pycache__/
 *.pyd
 .Python
 
-# Virtual environments
+# ── Python — Virtual Environments ─────────────────────────────────────────────
 venv/
 .venv/
 env/
+ENV/
 ServerV3/venv/
 ServerV3/.venv/
 
-# ── AI Model Weights (large binary files) ────────────────────────────────────
+# ── AI Model Weights (large binary files) ─────────────────────────────────────
 *.pt
 *.onnx
 *.engine
 *.tflite
-# Keep the placeholder / readme if exists
+*.torchscript
+# Keep placeholders if they exist
 !Ai/Model/.gitkeep
 !Ai/Model/README.md
+!ServerV3/Ai/Model/.gitkeep
+!ServerV3/Ai/Model/README.md
 
 # ── Fleet Database & Runtime Data ─────────────────────────────────────────────
-ServerV3/data/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
+ServerV3/data/
+!ServerV3/data/.gitkeep
 
-# Scan images & inference logs (can be large)
+# ── Scan Images & Inference Artifacts ─────────────────────────────────────────
 ServerV3/data/scans/
 data/scans/
+
+# ── Test Results (runtime generated) ──────────────────────────────────────────
+ServerV3/app/test_system/test_results.json
 
 # ── Logs ──────────────────────────────────────────────────────────────────────
 *.log
 logs/
 ServerV3/logs/
+
+# ── Node / Frontend ──────────────────────────────────────────────────────────
+node_modules/
+**/node_modules/
+dist/
+ServerV3/web/dist/
+build/
+.next/
+.nuxt/
+*.tsbuildinfo
+.cache/
+.parcel-cache/
 
 # ── IDE & Editor ──────────────────────────────────────────────────────────────
 .vscode/
@@ -63,30 +83,26 @@ ServerV3/logs/
 *.code-workspace
 *.suo
 *.user
+*.sln
+*.njsproj
+*.ntvs*
 
-# ── OS Generated ──────────────────────────────────────────────────────────────
+# ── OS Generated ─────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
 desktop.ini
 ehthumbs.db
+$RECYCLE.BIN/
 
-# ── Node / Frontend (if any web UI build artifacts) ──────────────────────────
-node_modules/
-dist/
-build/
-.next/
-.nuxt/
-*.tsbuildinfo
-
-# ── PlatformIO Core (global cache) ────────────────────────────────────────────
-.pio/
-libdeps/
-
-# ── Compiled / Binary ─────────────────────────────────────────────────────────
+# ── Compiled / Binary (Firmware outputs) ──────────────────────────────────────
 *.bin
 *.elf
 *.hex
 *.map
+*.o
+*.obj
+*.a
+*.lib
 # Exception: keep partition CSV
 !firmware_cam/partitions.csv
 
@@ -98,4 +114,15 @@ Testing/**/libdeps/
 *.tmp
 *.bak
 *.swp
+*.swo
 *~
+*.orig
+*.BACKUP.*
+*.BASE.*
+*.LOCAL.*
+*.REMOTE.*
+
+# ── Package manager lock files (optional — uncomment if you don't want them) ─
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
