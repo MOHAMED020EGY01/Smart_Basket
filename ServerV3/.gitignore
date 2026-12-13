@@ -2,6 +2,7 @@
 *.pyc
 *.pt
 *.ts
+!web/src/types.ts
 .env
 /_removed_old/
 /videos/

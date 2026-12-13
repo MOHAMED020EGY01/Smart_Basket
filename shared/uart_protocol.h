@@ -22,11 +22,12 @@
 /// Frame captured; upload to AI server in progress
 #define UART_MSG_PROCESS         "PROCESS"
 
-/// AI classification results (YOLO26 native classes)
-#define UART_MSG_RESULT_CAN      "RESULT:CAN"
-#define UART_MSG_RESULT_GLASS    "RESULT:GLASS"
-#define UART_MSG_RESULT_BOTTLE   "RESULT:BOTTLE"
-#define UART_MSG_RESULT_REJECT   "RESULT:REJECT"
+/// Physical door tokens (Model-class-agnostic: server decides which door opens)
+/// Door numbers map to physical actuator positions (Door 1, Door 2, Door 3).
+#define UART_MSG_RESULT_DOOR1    "RESULT:DOOR1"   ///< Open physical Door 1
+#define UART_MSG_RESULT_DOOR2    "RESULT:DOOR2"   ///< Open physical Door 2
+#define UART_MSG_RESULT_DOOR3    "RESULT:DOOR3"   ///< Open physical Door 3
+#define UART_MSG_RESULT_REJECT   "RESULT:REJECT"  ///< Reject — do not open any door
 
 /// Error codes
 #define UART_MSG_ERROR_PREFIX    "ERROR:"

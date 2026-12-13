@@ -11,37 +11,47 @@
   --card: #FFFFFF;      /* surface bg */
   --line: #CFD9C8;      /* subtle borders and dividers */
   --ink: #17301F;       /* primary text */
-  --dim: #5E6F63;       /* secondary / muted text */
+  --dim: #5B6B63;       /* secondary / muted text (WCAG AA 4.5:1 compliant) */
   --track: #E4EADD;     /* progress track */
   --gold-note: #EBDCA8; /* alert/note bar bg */
   --gold-note-text: #4B3A00;
+  --warning: #B45309;   /* warning state (>=80% fill) */
   --danger: #B3261E;    /* error & danger state */
 
-  /* Class colors - Standardized with AI Engine */
-  --color-can: #0D47A1;       /* Dark Blue (RGB: 13, 71, 161 / BGR: 255, 0, 0) */
-  --color-glass: #00E5FF;     /* Light Sky Blue / Cyan (RGB: 0, 229, 255 / BGR: 255, 242, 0) */
-  --color-bottle: #00E676;    /* Pure Green (RGB: 0, 230, 118 / BGR: 0, 255, 0) */
-  --color-plastic: #00E676;   /* Alias for bottle */
+  /* Class colors - High-contrast & unified across Fleet, Config, and Diagnostics */
+  --color-door1: #1565C0;     /* Deep Blue — Door 1 */
+  --color-door2: #00838F;     /* Deep Teal/Cyan — Door 2 */
+  --color-door3: #2E7D32;     /* Forest Green — Door 3 */
 
   /* Status chips */
-  --chip-online-text: #2F7D32;
-  --chip-online-bg: #E3F1DA;
-  --chip-full-text: #8A5A00;
-  --chip-full-bg: #F6E7B6;
-  --chip-offline-text: #B3261E;
-  --chip-offline-bg: #F8DAD7;
+  --chip-online-text: #1b5e20;
+  --chip-online-bg: #e8f5e9;
+  --chip-full-text: #b45309;
+  --chip-full-bg: #fef3c7;
+  --chip-offline-text: #475569;
+  --chip-offline-bg: #f1f5f9;
 
-  /* Typography */
-  --font-arabic: 'Cairo', Tahoma, system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Cascadia Code', 'Courier New', monospace;
+  /* Typography
+     Cairo: Self-hosted Arabic font that renders Western digits (0-9) even under lang="ar".
+     Cairo is listed first so the browser uses it for all Arabic text.
+     IBM Plex Sans Arabic is the fallback in case Cairo fails to load.
+  */
+  --font-arabic: 'Cairo', 'IBM Plex Sans Arabic', Tahoma, system-ui, -apple-system, sans-serif;
+  --font-num: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Cascadia Code', monospace;
 
   /* Radii */
-  --radius-card: 18px;
+  --radius-card: 14px;
   --radius-chip: 99px;
-  --radius-btn: 12px;
+  --radius-btn: 10px;
+  --radius-input: 10px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
 
   /* Card border */
-  --border-card: 2px solid var(--g8);
+  --border-card: 1px solid var(--line);
 
   /* Spacing Scale */
   --space-4: 4px;
@@ -69,6 +79,12 @@
   }
 }
 
+@media (max-width: 480px) {
+  :root {
+    --page-padding: 12px;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -77,12 +93,16 @@
 
 html {
   font-family: var(--font-arabic);
+  font-size: 17px;
+  line-height: 1.75;
   background-color: var(--cream);
   color: var(--ink);
   direction: rtl;
   text-align: right;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Ensure Western Arabic digits (0-9) for all numeric content */
+  font-feature-settings: "tnum" on, "lnum" on;
 }
 
 body {
@@ -199,17 +219,27 @@ body {
   height: auto;
 }
 
-/* Status Chips */
+/* Status Chips - Point: dot indicator, gray for offline, green for online */
 .status-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-6, 6px);
-  padding: 4px 12px;
+  padding: 5px 14px;
   border-radius: var(--radius-chip);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
   width: fit-content;
+}
+
+.status-chip::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
 }
 
 .status-chip.online {
@@ -227,7 +257,7 @@ body {
 .status-chip.offline {
   background-color: var(--chip-offline-bg);
   color: var(--chip-offline-text);
-  border: 1px solid #EBBAB5;
+  border: 1px solid #cbd5e1;
 }
 
 .status-chip svg {
@@ -257,10 +287,11 @@ body {
 }
 
 .banner-title {
-  font-size: clamp(26px, 4vw, 44px);
+  font-size: clamp(28px, 4vw, 46px);
   font-weight: 900;
   color: #FFFFFF;
-  line-height: 1.15;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 .banner-title em {
@@ -405,9 +436,10 @@ body {
 
 .sec-ar {
   font-family: var(--font-arabic);
-  font-size: 22px;
-  font-weight: 800;
+  font-size: 25px;
+  font-weight: 900;
   color: var(--ink);
+  letter-spacing: -0.01em;
 }
 
 .sec-rule {
@@ -451,6 +483,7 @@ body {
   font-size: 19px;
   font-weight: 800;
   color: #FFFFFF;
+  letter-spacing: -0.01em;
 }
 
 .card-header-title svg {
@@ -464,12 +497,12 @@ body {
 
 .card-header-caption {
   font-size: 13px;
-  color: #BFD3C5;
+  color: rgba(255, 255, 255, 0.85);
   font-weight: 500;
 }
 
 .card-body {
-  padding: var(--space-22);
+  padding: 24px;
   flex: 1;
 }
 
@@ -497,26 +530,28 @@ body {
   flex-shrink: 0;
 }
 
-/* Chevron Flow Strip */
+/* Chevron Flow Strip - Point: enlarged to 15px with clear contrast */
 .chevron-flow {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
+  gap: 4px;
   margin-block: var(--space-32);
   user-select: none;
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
 
 .flow-step {
-  padding: var(--space-12) var(--space-8);
+  padding: 16px 12px;
   text-align: center;
   color: #FFFFFF;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 15px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .flow-step.s1 { background: var(--g8); }
@@ -526,8 +561,9 @@ body {
 
 .flow-step-en {
   font-family: var(--font-mono);
-  font-size: 11px;
-  opacity: 0.9;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.95;
   letter-spacing: 0.05em;
 }
 
@@ -538,7 +574,7 @@ body {
   }
 }
 
-/* Footer Component */
+/* Footer Component - Point: 14px font and high contrast */
 .sanaa-footer {
   background-color: var(--g9);
   color: #FFFFFF;
@@ -554,13 +590,14 @@ body {
 .footer-brand {
   font-size: 14px;
   font-weight: 600;
-  color: #E6EFEA;
+  color: #FFFFFF;
 }
 
 .footer-quote {
   font-family: var(--font-mono);
-  font-size: 12px;
-  color: #9EC0AB;
+  font-size: 14px;
+  font-weight: 600;
+  color: #B4DFC4;
   direction: ltr;
 }
 

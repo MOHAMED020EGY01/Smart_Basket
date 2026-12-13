@@ -14,7 +14,7 @@ namespace Workflow
 {
     static State currentState = State::HOMING;
     static unsigned long stateEntryTime = 0;
-    static DoorContext doorCtx = { DoorId::CAN, SwitchId::SERVO_CAN_OPEN, SwitchId::SERVO_CAN_CLOSE };
+    static DoorContext doorCtx = { DoorId::DOOR1, SwitchId::SERVO_DOOR1_OPEN, SwitchId::SERVO_DOOR1_CLOSE };
     static char activeErrorCode[16] = "";
     static uint8_t homingDoorIndex = 0;
 
@@ -54,9 +54,9 @@ namespace Workflow
 
     static inline bool isResultEvent(UARTLink::IncomingEvent evt)
     {
-        return (evt == UARTLink::IncomingEvent::RESULT_CAN ||
-                evt == UARTLink::IncomingEvent::RESULT_GLASS ||
-                evt == UARTLink::IncomingEvent::RESULT_BOTTLE ||
+        return (evt == UARTLink::IncomingEvent::RESULT_DOOR1 ||
+                evt == UARTLink::IncomingEvent::RESULT_DOOR2 ||
+                evt == UARTLink::IncomingEvent::RESULT_DOOR3 ||
                 evt == UARTLink::IncomingEvent::RESULT_REJECT);
     }
 
@@ -121,10 +121,10 @@ namespace Workflow
                 // Step 1: Receive result once and buffer it (keep showing PROCESS... screen)
                 if (pendingResult == UARTLink::IncomingEvent::NONE)
                 {
-                    if      (evt == UARTLink::IncomingEvent::RESULT_CAN)    { pendingResult = evt; resultReceivedAt = millis(); }
-                    else if (evt == UARTLink::IncomingEvent::RESULT_GLASS)  { pendingResult = evt; resultReceivedAt = millis(); }
-                    else if (evt == UARTLink::IncomingEvent::RESULT_BOTTLE) { pendingResult = evt; resultReceivedAt = millis(); }
-                    else if (evt == UARTLink::IncomingEvent::RESULT_REJECT) { pendingResult = evt; resultReceivedAt = millis(); }
+                    if      (evt == UARTLink::IncomingEvent::RESULT_DOOR1)   { pendingResult = evt; resultReceivedAt = millis(); }
+                    else if (evt == UARTLink::IncomingEvent::RESULT_DOOR2)   { pendingResult = evt; resultReceivedAt = millis(); }
+                    else if (evt == UARTLink::IncomingEvent::RESULT_DOOR3)   { pendingResult = evt; resultReceivedAt = millis(); }
+                    else if (evt == UARTLink::IncomingEvent::RESULT_REJECT)  { pendingResult = evt; resultReceivedAt = millis(); }
                     else if (evt == UARTLink::IncomingEvent::ERROR_WIFI)           triggerError(UART_ERR_WIFI);
                     else if (evt == UARTLink::IncomingEvent::ERROR_SERVER_TIMEOUT) triggerError(UART_ERR_SERVER_TIMEOUT);
                     else if (elapsed >= TimingConfig::PROCESS_UART_TIMEOUT_MS)     triggerError("TIMEOUT");
@@ -137,9 +137,9 @@ namespace Workflow
                     const UARTLink::IncomingEvent r = pendingResult;
                     pendingResult = UARTLink::IncomingEvent::NONE;
 
-                    if      (r == UARTLink::IncomingEvent::RESULT_CAN)    handleAccepted(DoorId::CAN, "CAN");
-                    else if (r == UARTLink::IncomingEvent::RESULT_GLASS)  handleAccepted(DoorId::GLASS, "GLASS");
-                    else if (r == UARTLink::IncomingEvent::RESULT_BOTTLE) handleAccepted(DoorId::BOTTLE, "BOTTLE");
+                    if      (r == UARTLink::IncomingEvent::RESULT_DOOR1)   handleAccepted(DoorId::DOOR1, "DOOR 1");
+                    else if (r == UARTLink::IncomingEvent::RESULT_DOOR2)   handleAccepted(DoorId::DOOR2, "DOOR 2");
+                    else if (r == UARTLink::IncomingEvent::RESULT_DOOR3)   handleAccepted(DoorId::DOOR3, "DOOR 3");
                     else if (r == UARTLink::IncomingEvent::RESULT_REJECT) { LCD::showReject(); MP3Module::playReject(); transitionTo(State::REJECT_DISPLAY); }
                 }
                 break;

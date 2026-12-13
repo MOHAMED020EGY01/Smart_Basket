@@ -1,7 +1,13 @@
-"""Demo fleet data generator for SANAA Smart Cart Fleet Management.
+"""Demo database seeder for Smart Cart Server.
 
-Generates realistic seeded demo data into a separate database (default: data/demo_fleet.db).
-Uses official db.process_sync code paths to ensure protocol integrity.
+Generates realistic 24-hour fleet telemetry across 8 simulated baskets,
+matching all requirements in test plan:
+- 8 baskets with distinct profiles, names, locations, and realistic MAC IDs
+- 24h event history (~550 sorted items) with time-of-day weighting
+- Online / high / full / offline states
+- 1 basket rebooted in last hour (boot_id change)
+- 1 acknowledged reset command
+- Correct calculation of fill %, status (OK, WARNING, FULL), and items_today
 """
 from __future__ import annotations
 
@@ -13,7 +19,6 @@ import sys
 import time
 from pathlib import Path
 
-# Ensure ServerV3 root in sys.path
 SERVER_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SERVER_ROOT))
 
@@ -74,25 +79,15 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
     for p in BASKET_PROFILES:
         basket_item_counts[p["id"]] = random.randint(45, 95)
 
-    # 1. State targets for the 8 baskets:
-    # 0: SC-101A01 (online normal ~45%)
-    # 1: SC-102B02 (online normal ~60%)
-    # 2: SC-103C03 (online normal ~25%)
-    # 3: SC-104D04 (online normal ~50%)
-    # 4: SC-105E05 (online high ~85%)
-    # 5: SC-106F06 (FULL >=95%)
-    # 6: SC-107A07 (offline, last seen ~40 mins ago)
-    # 7: SC-108B08 (rebooted in last hour)
-
     sim_states = {}
     for p in BASKET_PROFILES:
         sim_states[p["id"]] = {
             "boot_id": f"{random.randint(0x10000000, 0xFFFFFFFF):08X}",
             "seq": 1,
             "boot_count": 1,
-            "count_can": 0,
-            "count_glass": 0,
-            "count_plastic": 0,
+            "count_door1": 0,
+            "count_door2": 0,
+            "count_door3": 0,
             "count_reject": 0,
             "count_error": 0,
             "last_item_class": None,
@@ -123,14 +118,14 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
             # Pick class (75% valid item, 2% reject, 1% error)
             r = random.random()
             if r < 0.35:
-                st["count_can"] += 1
-                st["last_item_class"] = "can"
+                st["count_door1"] += 1
+                st["last_item_class"] = "door1"
             elif r < 0.65:
-                st["count_glass"] += 1
-                st["last_item_class"] = "glass"
+                st["count_door2"] += 1
+                st["last_item_class"] = "door2"
             elif r < 0.95:
-                st["count_plastic"] += 1
-                st["last_item_class"] = "plastic"
+                st["count_door3"] += 1
+                st["last_item_class"] = "door3"
             elif r < 0.98:
                 st["count_reject"] += 1
                 st["last_item_class"] = "reject"
@@ -153,23 +148,23 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
                 "basket_id": b_id,
                 "boot_id": st["boot_id"],
                 "seq": st["seq"],
-                "fw_version": "2.3.0",
+                "fw_version": "3.0.0",
                 "uptime_s": st["uptime_s"],
                 "total_runtime_s": st["uptime_s"] + 86400,
                 "boot_count": st["boot_count"],
                 "rssi": random.randint(-78, -52),
                 "ip": f"192.168.1.{100 + BASKET_PROFILES.index(st['profile'])}",
                 "counts": {
-                    "can": st["count_can"],
-                    "glass": st["count_glass"],
-                    "plastic": st["count_plastic"],
+                    "door1": st["count_door1"],
+                    "door2": st["count_door2"],
+                    "door3": st["count_door3"],
                     "reject": st["count_reject"],
                     "error": st["count_error"],
                 },
                 "capacity": {
-                    "can": st["profile"]["cap"][0],
-                    "glass": st["profile"]["cap"][1],
-                    "plastic": st["profile"]["cap"][2],
+                    "door1": st["profile"]["cap"][0],
+                    "door2": st["profile"]["cap"][1],
+                    "door3": st["profile"]["cap"][2],
                 },
                 "last_item": {
                     "class": st["last_item_class"],
@@ -182,12 +177,6 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
     # 2. Final sync pass to tune current states (online / high / full / offline)
     logger.info("Applying final state tuning for all 8 baskets...")
 
-    # Desired fill states:
-    # 4 normal (15-65%): SC-101A01 (40%), SC-102B02 (50%), SC-103C03 (33%), SC-104D04 (62%)
-    # 1 high (85%): SC-105E05
-    # 1 full (>=95%): SC-106F06 (100%)
-    # 1 offline: SC-107A07 (40% fill, last seen 40m ago)
-    # 1 recently rebooted: SC-108B08 (25% fill)
     fill_targets = {
         "SC-101A01": 0.40,
         "SC-102B02": 0.50,
@@ -205,13 +194,13 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
         st["seq"] += 1
 
         target_ratio = fill_targets.get(b_id, 0.5)
-        st["count_can"] = int(p["cap"][0] * target_ratio)
-        st["count_glass"] = max(0, int(p["cap"][1] * (target_ratio - 0.1)))
-        st["count_plastic"] = max(0, int(p["cap"][2] * (target_ratio - 0.05)))
+        st["count_door1"] = int(p["cap"][0] * target_ratio)
+        st["count_door2"] = max(0, int(p["cap"][1] * (target_ratio - 0.1)))
+        st["count_door3"] = max(0, int(p["cap"][2] * (target_ratio - 0.05)))
         if target_ratio >= 1.0:
-            st["count_can"] = p["cap"][0]
-            st["count_glass"] = p["cap"][1]
-            st["count_plastic"] = p["cap"][2]
+            st["count_door1"] = p["cap"][0]
+            st["count_door2"] = p["cap"][1]
+            st["count_door3"] = p["cap"][2]
 
         final_ts = now - random.randint(5, 25)
 
@@ -219,26 +208,26 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
             "basket_id": b_id,
             "boot_id": st["boot_id"],
             "seq": st["seq"],
-            "fw_version": "2.3.0",
+            "fw_version": "3.0.0",
             "uptime_s": st["uptime_s"],
             "total_runtime_s": st["uptime_s"] + 86400,
             "boot_count": st["boot_count"],
             "rssi": random.randint(-75, -55),
             "ip": f"192.168.1.{100 + idx}",
             "counts": {
-                "can": st["count_can"],
-                "glass": st["count_glass"],
-                "plastic": st["count_plastic"],
+                "door1": st["count_door1"],
+                "door2": st["count_door2"],
+                "door3": st["count_door3"],
                 "reject": st["count_reject"],
                 "error": st["count_error"],
             },
             "capacity": {
-                "can": p["cap"][0],
-                "glass": p["cap"][1],
-                "plastic": p["cap"][2],
+                "door1": p["cap"][0],
+                "door2": p["cap"][1],
+                "door3": p["cap"][2],
             },
             "last_item": {
-                "class": st["last_item_class"] or "can",
+                "class": st["last_item_class"] or "door1",
                 "timestamp": final_ts,
             },
             "ts": final_ts,
@@ -257,20 +246,20 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
         "basket_id": "SC-101A01",
         "boot_id": st["boot_id"],
         "seq": st["seq"],
-        "fw_version": "2.3.0",
+        "fw_version": "3.0.0",
         "uptime_s": st["uptime_s"],
         "total_runtime_s": st["uptime_s"] + 86400,
         "boot_count": st["boot_count"],
         "rssi": -60,
         "ip": "192.168.1.100",
         "counts": {
-            "can": st["count_can"],
-            "glass": st["count_glass"],
-            "plastic": st["count_plastic"],
+            "door1": st["count_door1"],
+            "door2": st["count_door2"],
+            "door3": st["count_door3"],
             "reject": st["count_reject"],
             "error": st["count_error"],
         },
-        "capacity": {"can": 10, "glass": 10, "plastic": 10},
+        "capacity": {"door1": 10, "door2": 10, "door3": 10},
         "acked_commands": [cmd_id],
         "ts": now - 15,
     }
@@ -284,7 +273,7 @@ def seed_database(reset: bool = True, seed: int = 42) -> None:
 
     # Print summary of seeded fleet
     summary = db.list_baskets()
-    logger.info(f"Seeding completed successfully!")
+    logger.info("Seeding completed successfully!")
     logger.info(f"Total baskets: {len(summary['baskets'])}")
     logger.info(f"Summary stats: {summary['summary']}")
     for b in summary["baskets"]:
@@ -307,32 +296,32 @@ def run_live_loop() -> None:
             b_id = chosen["id"]
             now = int(time.time())
 
-            cls = random.choice(["can", "glass", "plastic"])
-            c_can = chosen["count_can"] + (1 if cls == "can" else 0)
-            c_glass = chosen["count_glass"] + (1 if cls == "glass" else 0)
-            c_plastic = chosen["count_plastic"] + (1 if cls == "plastic" else 0)
+            cls = random.choice(["door1", "door2", "door3"])
+            c_d1 = chosen["count_door1"] + (1 if cls == "door1" else 0)
+            c_d2 = chosen["count_door2"] + (1 if cls == "door2" else 0)
+            c_d3 = chosen["count_door3"] + (1 if cls == "door3" else 0)
 
             payload = {
                 "basket_id": b_id,
                 "boot_id": chosen["last_boot_id"],
                 "seq": chosen["last_seq"] + 1,
-                "fw_version": chosen.get("fw_version", "2.3.0"),
+                "fw_version": chosen.get("fw_version", "3.0.0"),
                 "uptime_s": chosen["uptime_s"] + 10,
                 "total_runtime_s": chosen["total_runtime_s"] + 10,
                 "boot_count": chosen["boot_count"],
                 "rssi": random.randint(-74, -58),
                 "ip": chosen["ip"],
                 "counts": {
-                    "can": c_can,
-                    "glass": c_glass,
-                    "plastic": c_plastic,
+                    "door1": c_d1,
+                    "door2": c_d2,
+                    "door3": c_d3,
                     "reject": chosen["count_reject"],
                     "error": chosen["count_error"],
                 },
                 "capacity": {
-                    "can": chosen["capacity_can"],
-                    "glass": chosen["capacity_glass"],
-                    "plastic": chosen["capacity_plastic"],
+                    "door1": chosen["capacity_door1"],
+                    "door2": chosen["capacity_door2"],
+                    "door3": chosen["capacity_door3"],
                 },
                 "last_item": {
                     "class": cls,
@@ -341,20 +330,19 @@ def run_live_loop() -> None:
                 "ts": now,
             }
             db.process_sync(payload)
-            logger.info(f"[LIVE] {b_id} ({chosen['name']}) sorted 1 {cls.upper()} -> Fill {round((max(c_can, c_glass, c_plastic)/chosen['capacity_can'])*100)}%")
+            logger.info(f"[LIVE] {b_id} ({chosen['name']}) sorted 1 {cls.upper()} -> Fill {round((max(c_d1, c_d2, c_d3)/chosen['capacity_door1'])*100)}%")
         except Exception as e:
             logger.warning(f"[LIVE] loop tick error: {e}")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Seed demo fleet data.")
-    parser.add_argument("--reset", action="store_true", default=True, help="Wipe demo db first")
-    parser.add_argument("--live", action="store_true", help="Keep running with continuous live sorting")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed for deterministic data")
+    parser.add_argument("--no-reset", action="store_true", help="Do not wipe existing demo DB before seeding.")
+    parser.add_argument("--live", action="store_true", help="Continue in real-time live simulation loop after seeding.")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility.")
     args = parser.parse_args()
 
-    seed_database(reset=args.reset, seed=args.seed)
-
+    seed_database(reset=not args.no_reset, seed=args.seed)
     if args.live:
         run_live_loop()
 

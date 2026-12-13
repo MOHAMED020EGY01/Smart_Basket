@@ -12,17 +12,17 @@ namespace Workflow
         ctx.activeDoor = door;
         switch (door)
         {
-            case DoorId::CAN:
-                ctx.activeOpenSwitch  = SwitchId::SERVO_CAN_OPEN;
-                ctx.activeCloseSwitch = SwitchId::SERVO_CAN_CLOSE;
+            case DoorId::DOOR1:
+                ctx.activeOpenSwitch  = SwitchId::SERVO_DOOR1_OPEN;
+                ctx.activeCloseSwitch = SwitchId::SERVO_DOOR1_CLOSE;
                 break;
-            case DoorId::GLASS:
-                ctx.activeOpenSwitch  = SwitchId::SERVO_GLASS_OPEN;
-                ctx.activeCloseSwitch = SwitchId::SERVO_GLASS_CLOSE;
+            case DoorId::DOOR2:
+                ctx.activeOpenSwitch  = SwitchId::SERVO_DOOR2_OPEN;
+                ctx.activeCloseSwitch = SwitchId::SERVO_DOOR2_CLOSE;
                 break;
-            case DoorId::BOTTLE:
-                ctx.activeOpenSwitch  = SwitchId::SERVO_BOTTLE_OPEN;
-                ctx.activeCloseSwitch = SwitchId::SERVO_BOTTLE_CLOSE;
+            case DoorId::DOOR3:
+                ctx.activeOpenSwitch  = SwitchId::SERVO_DOOR3_OPEN;
+                ctx.activeCloseSwitch = SwitchId::SERVO_DOOR3_CLOSE;
                 break;
             default: break;
         }

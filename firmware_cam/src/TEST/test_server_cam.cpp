@@ -24,8 +24,6 @@
 #include "../CONFIG/system_config.h"
 #include "../WIFI/wifi.h"
 #include "../CAMERA/camera.h"
-#include "../HC-SR04/hc.h"
-#include "../HC-SR04/hc_config.h"
 #include "../AI/ai_client.h"
 #include "../UART/uart_link.h"
 #include "uart_protocol.h"
@@ -47,6 +45,13 @@ namespace TestServerCam
     static bool inTestMode         = false;
     static unsigned long lastActivity = 0;
     static bool serverStarted = false;
+
+    // Camera Flash LED (GPIO 4 on AI-Thinker ESP32-CAM)
+    static constexpr uint8_t FLASH_LED_PIN = 4;
+    static bool flashLedState = false;
+    static uint8_t flashBlinkCount = 0;
+    static unsigned long nextFlashToggle = 0;
+    static constexpr unsigned long BLINK_INTERVAL_MS = 250;
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -228,9 +233,9 @@ namespace TestServerCam
         const char* decisionStr = "UNKNOWN";
         switch (res.decision)
         {
-            case DecisionClass::CAN:    decisionStr = "CAN";    break;
-            case DecisionClass::GLASS:  decisionStr = "GLASS";  break;
-            case DecisionClass::BOTTLE: decisionStr = "BOTTLE"; break;
+            case DecisionClass::DOOR1:  decisionStr = "DOOR1";  break;
+            case DecisionClass::DOOR2:  decisionStr = "DOOR2";  break;
+            case DecisionClass::DOOR3:  decisionStr = "DOOR3";  break;
             case DecisionClass::REJECT: decisionStr = "REJECT"; break;
             default: break;
         }
@@ -257,10 +262,31 @@ namespace TestServerCam
         touchActivity();
         if (!isAuthorized()) { sendUnauthorized(); return; }
 
-        sendJson(200,
-            "{\"ok\":true,\"test\":\"uart_ping\","
-            "\"message\":\"CAM alive (HTTP ping received)\","
-            "\"details\":{\"device\":\"cam\"}}");
+        const uint32_t t0 = millis();
+        const bool pongReceived = UARTLink::pingWroom(1000);
+        const uint32_t duration = millis() - t0;
+
+        char buf[256];
+        if (pongReceived)
+        {
+            snprintf(buf, sizeof(buf),
+                "{\"ok\":true,\"test\":\"uart_ping\","
+                "\"message\":\"UART link verified (PING sent -> PONG received)\","
+                "\"details\":{\"device\":\"wroom\",\"roundtrip_ms\":%lu},\"duration_ms\":%lu}",
+                duration, duration
+            );
+            sendJson(200, buf);
+        }
+        else
+        {
+            snprintf(buf, sizeof(buf),
+                "{\"ok\":false,\"test\":\"uart_ping\","
+                "\"message\":\"UART timeout: No PONG received from WROOM\","
+                "\"details\":{\"device\":\"wroom\",\"error\":\"TIMEOUT\"},\"duration_ms\":%lu}",
+                duration
+            );
+            sendJson(504, buf);
+        }
     }
 
     // ── Route: POST /test/mode/enter ──────────────────────────────────────────
@@ -404,7 +430,7 @@ namespace TestServerCam
     static void handleWroomServo()
     {
         touchActivity();
-        String door = "can";
+        String door = "door1";
         String action = "open";
         if (server.hasArg("plain"))
         {
@@ -434,6 +460,55 @@ namespace TestServerCam
         sendJson(200, "{\"ok\":true,\"test\":\"stop\",\"message\":\"Stop broadcasted via CAM\"}");
     }
 
+    // ── Route: POST /test/flash & /api/locate ─────────────────────────────────
+
+    void triggerFlash(const char* action)
+    {
+        if (strcmp(action, "on") == 0)
+        {
+            flashBlinkCount = 0;
+            flashLedState = true;
+            digitalWrite(FLASH_LED_PIN, HIGH);
+        }
+        else if (strcmp(action, "off") == 0)
+        {
+            flashBlinkCount = 0;
+            flashLedState = false;
+            digitalWrite(FLASH_LED_PIN, LOW);
+        }
+        else // "blink"
+        {
+            // 8 state toggles = 4 full blinks
+            flashBlinkCount = 8;
+            flashLedState = true;
+            digitalWrite(FLASH_LED_PIN, HIGH);
+            nextFlashToggle = millis() + BLINK_INTERVAL_MS;
+        }
+    }
+
+    static void handleFlash()
+    {
+        touchActivity();
+        String action = "blink";
+        if (server.hasArg("plain"))
+        {
+            cJSON* root = cJSON_Parse(server.arg("plain").c_str());
+            if (root)
+            {
+                cJSON* a = cJSON_GetObjectItem(root, "action");
+                if (a && a->valuestring) action = a->valuestring;
+                cJSON_Delete(root);
+            }
+        }
+        else if (server.hasArg("action"))
+        {
+            action = server.arg("action");
+        }
+
+        triggerFlash(action.c_str());
+        sendJson(200, "{\"ok\":true,\"test\":\"flash\",\"action\":\"" + action + "\",\"message\":\"Flash LED action applied\"}");
+    }
+
     // ── Init ──────────────────────────────────────────────────────────────────
 
     void init()
@@ -457,6 +532,12 @@ namespace TestServerCam
         server.on("/test/mp3",          HTTP_POST, handleWroomMp3);
         server.on("/test/servo",        HTTP_POST, handleWroomServo);
         server.on("/test/stop",         HTTP_POST, handleWroomStop);
+        server.on("/test/flash",        HTTP_POST, handleFlash);
+        server.on("/api/flash",         HTTP_POST, handleFlash);
+        server.on("/api/locate",        HTTP_POST, handleFlash);
+
+        pinMode(FLASH_LED_PIN, OUTPUT);
+        digitalWrite(FLASH_LED_PIN, LOW);
 
         server.begin();
         lastActivity = millis();
@@ -467,6 +548,20 @@ namespace TestServerCam
 
     void update()
     {
+        // Service non-blocking flash blinking
+        if (flashBlinkCount > 0 && millis() >= nextFlashToggle)
+        {
+            flashLedState = !flashLedState;
+            digitalWrite(FLASH_LED_PIN, flashLedState ? HIGH : LOW);
+            flashBlinkCount--;
+            nextFlashToggle = millis() + BLINK_INTERVAL_MS;
+            if (flashBlinkCount == 0)
+            {
+                flashLedState = false;
+                digitalWrite(FLASH_LED_PIN, LOW);
+            }
+        }
+
         if (WiFi.status() == WL_CONNECTED)
         {
             if (!serverStarted)
@@ -486,8 +581,7 @@ namespace TestServerCam
         if (inTestMode && (millis() - lastActivity >= IDLE_TIMEOUT_MS))
         {
             inTestMode = false;
-            HCModule::enable();
-            // No Serial print here — would corrupt WROOM link
+            UARTLink::queryWroom(UART_CMD_TEST_EXIT, 1000);
         }
     }
 

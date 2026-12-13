@@ -16,9 +16,6 @@ class TestSettings(BaseSettings):
     WROOM_HOST: str = os.getenv("TEST_WROOM_HOST", "smartcart-wroom.local")
     CAM_HOST: str = os.getenv("TEST_CAM_HOST", "smartcart-cam.local")
 
-    # Offline simulator flag (Default to 1 in new air-gapped architecture unless explicitly disabled)
-    SIM: bool = os.getenv("TEST_SIM", "1").lower() in ("1", "true", "yes")
-
     # AI decision threshold for camera test
     AI_CONFIDENCE_THRESHOLD: float = 0.70
 

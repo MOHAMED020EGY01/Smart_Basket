@@ -1,0 +1,57 @@
+/* ============================================================
+   Cairo Font – Self-hosted (ServerV3/web/public/fonts/)
+   Weight map (Latin subset only – ensures Western digits 0-9
+   are rendered instead of Arabic-Indic under lang="ar"):
+     400 → ...hOA-W1Q.ttf
+     600 → ...hD45W1Q.ttf
+     700 → ...hAc5W1Q.ttf
+     800 → ...hGA5W1Q.ttf
+     900 → ...hEk5W1Q.ttf
+   Source: Google Fonts → Cairo (download, not CDN)
+   Updated: 2026-11-29
+   ============================================================ */
+
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hOA-W1Q.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0100-024F, U+0600-06FF, U+0750-077F;
+}
+
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hD45W1Q.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0100-024F, U+0600-06FF, U+0750-077F;
+}
+
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hAc5W1Q.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0100-024F, U+0600-06FF, U+0750-077F;
+}
+
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hGA5W1Q.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0100-024F, U+0600-06FF, U+0750-077F;
+}
+
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hEk5W1Q.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0100-024F, U+0600-06FF, U+0750-077F;
+}

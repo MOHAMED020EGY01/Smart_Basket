@@ -14,8 +14,8 @@ namespace TestHandler
 {
     static bool inTestMode = false;
     static bool isServoMoving = false;
-    static DoorId activeServoDoor = DoorId::CAN;
-    static SwitchId activeLimitSwitch = SwitchId::SERVO_CAN_OPEN;
+    static DoorId activeServoDoor = DoorId::DOOR1;
+    static SwitchId activeLimitSwitch = SwitchId::SERVO_DOOR1_OPEN;
     static unsigned long servoStartTime = 0;
     constexpr unsigned long TEST_SERVO_TIMEOUT_MS = 4000;
 
@@ -72,27 +72,27 @@ namespace TestHandler
         if (strcmp(line, UART_CMD_TEST_SWITCHES) == 0)
         {
             Switches::update();
-            const bool canOpen    = Switches::isPressed(SwitchId::SERVO_CAN_OPEN);
-            const bool canClose   = Switches::isPressed(SwitchId::SERVO_CAN_CLOSE);
-            const bool glassOpen  = Switches::isPressed(SwitchId::SERVO_GLASS_OPEN);
-            const bool glassClose = Switches::isPressed(SwitchId::SERVO_GLASS_CLOSE);
-            const bool botOpen    = Switches::isPressed(SwitchId::SERVO_BOTTLE_OPEN);
-            const bool botClose   = Switches::isPressed(SwitchId::SERVO_BOTTLE_CLOSE);
+            const bool d1Open  = Switches::isPressed(SwitchId::SERVO_DOOR1_OPEN);
+            const bool d1Close = Switches::isPressed(SwitchId::SERVO_DOOR1_CLOSE);
+            const bool d2Open  = Switches::isPressed(SwitchId::SERVO_DOOR2_OPEN);
+            const bool d2Close = Switches::isPressed(SwitchId::SERVO_DOOR2_CLOSE);
+            const bool d3Open  = Switches::isPressed(SwitchId::SERVO_DOOR3_OPEN);
+            const bool d3Close = Switches::isPressed(SwitchId::SERVO_DOOR3_CLOSE);
 
-            char buf[512];
+            char buf[600];
             snprintf(buf, sizeof(buf),
                 "{\"ok\":true,\"test\":\"switches\",\"message\":\"Switches read successfully (Real GPIO)\","
                 "\"details\":{\"switches\":{"
-                    "\"can_open\":{\"pin\":18,\"pressed\":%s},"
-                    "\"can_close\":{\"pin\":19,\"pressed\":%s},"
-                    "\"glass_open\":{\"pin\":23,\"pressed\":%s},"
-                    "\"glass_close\":{\"pin\":4,\"pressed\":%s},"
-                    "\"bottle_open\":{\"pin\":13,\"pressed\":%s},"
-                    "\"bottle_close\":{\"pin\":14,\"pressed\":%s}"
+                    "\"door1_open\":{\"pin\":18,\"pressed\":%s},"
+                    "\"door1_close\":{\"pin\":19,\"pressed\":%s},"
+                    "\"door2_open\":{\"pin\":23,\"pressed\":%s},"
+                    "\"door2_close\":{\"pin\":4,\"pressed\":%s},"
+                    "\"door3_open\":{\"pin\":13,\"pressed\":%s},"
+                    "\"door3_close\":{\"pin\":14,\"pressed\":%s}"
                 "}}}",
-                canOpen ? "true" : "false", canClose ? "true" : "false",
-                glassOpen ? "true" : "false", glassClose ? "true" : "false",
-                botOpen ? "true" : "false", botClose ? "true" : "false"
+                d1Open ? "true" : "false", d1Close ? "true" : "false",
+                d2Open ? "true" : "false", d2Close ? "true" : "false",
+                d3Open ? "true" : "false", d3Close ? "true" : "false"
             );
             sendResponse(buf);
             return true;
@@ -160,6 +160,11 @@ namespace TestHandler
         // 4. TEST:LCD:<preset_or_text>
         if (strncmp(line, UART_CMD_TEST_LCD_PREFIX, strlen(UART_CMD_TEST_LCD_PREFIX)) == 0)
         {
+            if (!inTestMode)
+            {
+                sendResponse("{\"ok\":false,\"test\":\"lcd\",\"message\":\"Must enter test mode first (call TEST:ENTER)\",\"details\":{\"error\":\"NOT_IN_TEST_MODE\"}}");
+                return true;
+            }
             const char* arg = line + strlen(UART_CMD_TEST_LCD_PREFIX);
             if (strcmp(arg, "PROCESS") == 0) LCD::showProcess();
             else if (strcmp(arg, "READY") == 0) LCD::showReady();
@@ -174,6 +179,11 @@ namespace TestHandler
         // 5. TEST:MP3:<track>:<vol>
         if (strncmp(line, UART_CMD_TEST_MP3_PREFIX, strlen(UART_CMD_TEST_MP3_PREFIX)) == 0)
         {
+            if (!inTestMode)
+            {
+                sendResponse("{\"ok\":false,\"test\":\"mp3\",\"message\":\"Must enter test mode first (call TEST:ENTER)\",\"details\":{\"error\":\"NOT_IN_TEST_MODE\"}}");
+                return true;
+            }
             const char* arg = line + strlen(UART_CMD_TEST_MP3_PREFIX);
             int track = 1;
             int vol = 18;
@@ -195,29 +205,34 @@ namespace TestHandler
         // 6. TEST:SERVO:<door>:<action>
         if (strncmp(line, UART_CMD_TEST_SERVO_PREFIX, strlen(UART_CMD_TEST_SERVO_PREFIX)) == 0)
         {
+            if (!inTestMode)
+            {
+                sendResponse("{\"ok\":false,\"test\":\"servo\",\"message\":\"Must enter test mode first (call TEST:ENTER)\",\"details\":{\"error\":\"NOT_IN_TEST_MODE\"}}");
+                return true;
+            }
             const char* arg = line + strlen(UART_CMD_TEST_SERVO_PREFIX);
             char doorStr[16] = "";
             char actionStr[16] = "";
             sscanf(arg, "%15[^:]:%15s", doorStr, actionStr);
 
-            DoorId door = DoorId::CAN;
-            SwitchId targetSwitch = SwitchId::SERVO_CAN_OPEN;
+            DoorId door = DoorId::DOOR1;
+            SwitchId targetSwitch = SwitchId::SERVO_DOOR1_OPEN;
             const bool isOpenAction = (strcmp(actionStr, "open") == 0);
 
-            if (strcmp(doorStr, "glass") == 0)
+            if (strcmp(doorStr, "door2") == 0 || strcmp(doorStr, "2") == 0)
             {
-                door = DoorId::GLASS;
-                targetSwitch = isOpenAction ? SwitchId::SERVO_GLASS_OPEN : SwitchId::SERVO_GLASS_CLOSE;
+                door = DoorId::DOOR2;
+                targetSwitch = isOpenAction ? SwitchId::SERVO_DOOR2_OPEN : SwitchId::SERVO_DOOR2_CLOSE;
             }
-            else if (strcmp(doorStr, "bottle") == 0)
+            else if (strcmp(doorStr, "door3") == 0 || strcmp(doorStr, "3") == 0)
             {
-                door = DoorId::BOTTLE;
-                targetSwitch = isOpenAction ? SwitchId::SERVO_BOTTLE_OPEN : SwitchId::SERVO_BOTTLE_CLOSE;
+                door = DoorId::DOOR3;
+                targetSwitch = isOpenAction ? SwitchId::SERVO_DOOR3_OPEN : SwitchId::SERVO_DOOR3_CLOSE;
             }
-            else // can
+            else // door1 / 1
             {
-                door = DoorId::CAN;
-                targetSwitch = isOpenAction ? SwitchId::SERVO_CAN_OPEN : SwitchId::SERVO_CAN_CLOSE;
+                door = DoorId::DOOR1;
+                targetSwitch = isOpenAction ? SwitchId::SERVO_DOOR1_OPEN : SwitchId::SERVO_DOOR1_CLOSE;
             }
 
             Switches::update();

@@ -1,5 +1,5 @@
 import React from "react";
-import { Icon } from "./SvgIcons";
+import { Warning, Archive, Cpu } from "@phosphor-icons/react";
 
 interface HeaderProps {
   currentTab: "fleet" | "test";
@@ -20,7 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
     <>
       {isServerDown && (
         <div className="danger-banner" role="alert">
-          <Icon name="warning" />
+          <Warning size={20} weight="bold" />
           <span>تعذر الاتصال بالخادم. جاري محاولة إعادة الاتصال التلقائي...</span>
         </div>
       )}
@@ -39,17 +39,17 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={() => onTabChange("fleet")}
               className={`banner-link ${currentTab === "fleet" ? "active" : ""}`}
-              style={{ background: "transparent", border: "none", cursor: "pointer" }}
+              style={{ cursor: "pointer", background: currentTab === "fleet" ? undefined : "transparent" }}
             >
-              <Icon name="box" />
+              <Archive size={18} weight="duotone" />
               <span>لوحة الأسطول</span>
             </button>
             <button
               onClick={() => onTabChange("test")}
               className={`banner-link ${currentTab === "test" ? "active" : ""}`}
-              style={{ background: "transparent", border: "none", cursor: "pointer" }}
+              style={{ cursor: "pointer", background: currentTab === "test" ? undefined : "transparent" }}
             >
-              <Icon name="chip" />
+              <Cpu size={18} weight="duotone" />
               <span>فحص العتاد والتشخيص</span>
             </button>
           </nav>

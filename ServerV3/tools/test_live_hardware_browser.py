@@ -42,9 +42,9 @@ async def inspect():
         # Check switches in UI
         switches_pressed = await page.evaluate('''() => {
             return {
-                can_open: document.getElementById('sw-dot-can_open').style.background,
-                can_close: document.getElementById('sw-dot-can_close').style.background,
-                glass_close: document.getElementById('sw-dot-glass_close').style.background
+                door1_open: document.getElementById('sw-dot-door1_open')?.style.background,
+                door1_close: document.getElementById('sw-dot-door1_close')?.style.background,
+                door2_close: document.getElementById('sw-dot-door2_close')?.style.background
             };
         }''')
         print("SWITCHES UI COLORS:", switches_pressed)

@@ -4,9 +4,9 @@
 
 namespace ServoModule
 {
-    constexpr uint8_t LEDC_CHANNEL_CAN    = 0;
-    constexpr uint8_t LEDC_CHANNEL_GLASS  = 1;
-    constexpr uint8_t LEDC_CHANNEL_BOTTLE = 2;
+    constexpr uint8_t LEDC_CHANNEL_DOOR1  = 0;
+    constexpr uint8_t LEDC_CHANNEL_DOOR2  = 1;
+    constexpr uint8_t LEDC_CHANNEL_DOOR3  = 2;
 
     static uint32_t pulseToDuty(uint32_t pulseUs)
     {
@@ -19,9 +19,9 @@ namespace ServoModule
     {
         switch (door)
         {
-            case DoorId::CAN:    return LEDC_CHANNEL_CAN;
-            case DoorId::GLASS:  return LEDC_CHANNEL_GLASS;
-            case DoorId::BOTTLE: return LEDC_CHANNEL_BOTTLE;
+            case DoorId::DOOR1:  return LEDC_CHANNEL_DOOR1;
+            case DoorId::DOOR2:  return LEDC_CHANNEL_DOOR2;
+            case DoorId::DOOR3:  return LEDC_CHANNEL_DOOR3;
             default:             return -1;
         }
     }
@@ -36,14 +36,14 @@ namespace ServoModule
 
     bool init()
     {
-        ledcSetup(LEDC_CHANNEL_CAN, TimingConfig::PWM_FREQUENCY_HZ, TimingConfig::PWM_RESOLUTION_BITS);
-        ledcAttachPin(Pins::SERVO_CAN_PIN, LEDC_CHANNEL_CAN);
+        ledcSetup(LEDC_CHANNEL_DOOR1, TimingConfig::PWM_FREQUENCY_HZ, TimingConfig::PWM_RESOLUTION_BITS);
+        ledcAttachPin(Pins::SERVO_DOOR1_PIN, LEDC_CHANNEL_DOOR1);
 
-        ledcSetup(LEDC_CHANNEL_GLASS, TimingConfig::PWM_FREQUENCY_HZ, TimingConfig::PWM_RESOLUTION_BITS);
-        ledcAttachPin(Pins::SERVO_GLASS_PIN, LEDC_CHANNEL_GLASS);
+        ledcSetup(LEDC_CHANNEL_DOOR2, TimingConfig::PWM_FREQUENCY_HZ, TimingConfig::PWM_RESOLUTION_BITS);
+        ledcAttachPin(Pins::SERVO_DOOR2_PIN, LEDC_CHANNEL_DOOR2);
 
-        ledcSetup(LEDC_CHANNEL_BOTTLE, TimingConfig::PWM_FREQUENCY_HZ, TimingConfig::PWM_RESOLUTION_BITS);
-        ledcAttachPin(Pins::SERVO_BOTTLE_PIN, LEDC_CHANNEL_BOTTLE);
+        ledcSetup(LEDC_CHANNEL_DOOR3, TimingConfig::PWM_FREQUENCY_HZ, TimingConfig::PWM_RESOLUTION_BITS);
+        ledcAttachPin(Pins::SERVO_DOOR3_PIN, LEDC_CHANNEL_DOOR3);
 
         stopAll();
         return true;
@@ -66,8 +66,8 @@ namespace ServoModule
 
     void stopAll()
     {
-        stop(DoorId::CAN);
-        stop(DoorId::GLASS);
-        stop(DoorId::BOTTLE);
+        stop(DoorId::DOOR1);
+        stop(DoorId::DOOR2);
+        stop(DoorId::DOOR3);
     }
 }

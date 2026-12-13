@@ -9,9 +9,9 @@
 
 enum class DoorId : uint8_t
 {
-    CAN = 0,
-    GLASS,
-    BOTTLE,
+    DOOR1 = 0,
+    DOOR2,
+    DOOR3,
     COUNT
 };
 

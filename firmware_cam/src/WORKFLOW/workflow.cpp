@@ -26,22 +26,26 @@ namespace Workflow
     {
         UARTLink::init();
 
-        bool wifiOk = false;
+        // Wi-Fi is managed exclusively by Core 0 (vNetworkTask).
+        // Core 1 only initializes the camera and checks connection status.
         bool camOk = false;
         for (uint8_t attempt = 1; attempt <= SystemConfig::WIFI_MAX_RETRIES; ++attempt)
         {
-            if (!wifiOk) wifiOk = WiFiModule::init();
-            if (!camOk)  camOk = Camera::init();
-            if (wifiOk && camOk) break;
+            if (!camOk) camOk = Camera::init();
+            if (camOk) break;
             delay(500 * attempt);
         }
 
-        if (!wifiOk || !camOk)
+        if (!camOk)
         {
-            if (!wifiOk) UARTLink::sendError(UART_ERR_WIFI);
-            else UARTLink::sendError(UART_ERR_CAM_FAIL);
+            UARTLink::sendError(UART_ERR_CAM_FAIL);
             transitionTo(State::BOOT);
             return false;
+        }
+
+        if (!WiFiModule::isConnected())
+        {
+            UARTLink::sendError(UART_ERR_WIFI);
         }
 
         transitionTo(State::IDLE);
@@ -52,7 +56,6 @@ namespace Workflow
 
     void update()
     {
-        WiFiModule::checkReconnect();
         const UARTLink::IncomingEvent uartEvent = UARTLink::update();
         const unsigned long elapsed = millis() - stateEntryTime;
 
@@ -67,7 +70,19 @@ namespace Workflow
                 if (millis() - lastHeartbeatTime >= 15000)
                 {
                     lastHeartbeatTime = millis();
-                    AIClient::sendHeartbeat(syncSeq++, millis() / 1000, (int8_t)WiFi.RSSI());
+                    bool syncSuccess = AIClient::sendHeartbeat(
+                        syncSeq++, 
+                        millis() / 1000, 
+                        (int8_t)WiFi.RSSI(),
+                        AIClient::getAckedCommandsArray(),
+                        AIClient::getPendingAckCount()
+                    );
+                    
+                    // Clear acknowledged commands after successful sync
+                    if (syncSuccess)
+                    {
+                        AIClient::clearAckedCommands();
+                    }
                 }
 
                 if (uartEvent == UARTLink::IncomingEvent::BUSY) transitionTo(State::WAIT_READY);
@@ -95,9 +110,9 @@ namespace Workflow
             case State::REPORT:
                 switch (lastAiResult.decision)
                 {
-                    case DecisionClass::CAN:    UARTLink::sendResult("CAN");    break;
-                    case DecisionClass::GLASS:  UARTLink::sendResult("GLASS");  break;
-                    case DecisionClass::BOTTLE: UARTLink::sendResult("BOTTLE"); break;
+                    case DecisionClass::DOOR1:  UARTLink::sendResult("DOOR1");  break;
+                    case DecisionClass::DOOR2:  UARTLink::sendResult("DOOR2");  break;
+                    case DecisionClass::DOOR3:  UARTLink::sendResult("DOOR3");  break;
                     case DecisionClass::REJECT: UARTLink::sendResult("REJECT"); break;
                     default:
                         UARTLink::sendError(lastAiResult.errorCode ? lastAiResult.errorCode : UART_ERR_BAD_RESPONSE);

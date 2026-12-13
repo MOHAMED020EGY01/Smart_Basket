@@ -18,17 +18,17 @@ namespace Pins
     constexpr int UART_CAM_TX                = 17; // GPIO17 (TX2)
 
     // ── Servos (LEDC PWM output -> 3.3V to 5V Level Converter) ───────────────
-    constexpr uint8_t SERVO_CAN_PIN          = 25; // Servo 1 (CAN)
-    constexpr uint8_t SERVO_GLASS_PIN        = 26; // Servo 2 (GLASS)
-    constexpr uint8_t SERVO_BOTTLE_PIN       = 27; // Servo 3 (BOTTLE)
+    constexpr uint8_t SERVO_DOOR1_PIN        = 26; // Servo 1 (Door 1) [ADR-008 swap]
+    constexpr uint8_t SERVO_DOOR2_PIN        = 25; // Servo 2 (Door 2) [ADR-008 swap]
+    constexpr uint8_t SERVO_DOOR3_PIN        = 27; // Servo 3 (Door 3)
 
     // ── Limit Switches (Direct GPIO, internal pull-up, switch to GND) ────────
-    constexpr uint8_t SWITCH_CAN_OPEN_PIN    = 18; // GPIO18
-    constexpr uint8_t SWITCH_CAN_CLOSE_PIN   = 19; // GPIO19
-    constexpr uint8_t SWITCH_GLASS_OPEN_PIN  = 23; // GPIO23
-    constexpr uint8_t SWITCH_GLASS_CLOSE_PIN = 4;  // GPIO4
-    constexpr uint8_t SWITCH_BOTTLE_OPEN_PIN = 13; // GPIO13
-    constexpr uint8_t SWITCH_BOTTLE_CLOSE_PIN= 14; // GPIO14
+    constexpr uint8_t SWITCH_DOOR1_OPEN_PIN   = 23; // GPIO23 [ADR-008 swap]
+    constexpr uint8_t SWITCH_DOOR1_CLOSE_PIN  = 4;  // GPIO4  [ADR-008 swap]
+    constexpr uint8_t SWITCH_DOOR2_OPEN_PIN   = 18; // GPIO18 [ADR-008 swap]
+    constexpr uint8_t SWITCH_DOOR2_CLOSE_PIN  = 19; // GPIO19 [ADR-008 swap]
+    constexpr uint8_t SWITCH_DOOR3_OPEN_PIN   = 13; // GPIO13
+    constexpr uint8_t SWITCH_DOOR3_CLOSE_PIN  = 14; // GPIO14
 
     // ── I2C LCD (16x2, PCF8574) ──────────────────────────────────────────────
     constexpr uint8_t LCD_SDA_PIN            = 21;

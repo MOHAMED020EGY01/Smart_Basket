@@ -27,4 +27,7 @@ namespace TestServerCam
 
     // Returns true if the CAM is currently in test mode (HC trigger suppressed).
     bool isInTestMode();
+
+    // Controls the high-brightness onboard flash LED (GPIO 4)
+    void triggerFlash(const char* action = "blink");
 }
