@@ -1,0 +1,2 @@
+# Keep this directory tracked in git.
+# Database files (*.db, *.sqlite) and runtime scans are ignored.

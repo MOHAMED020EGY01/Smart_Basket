@@ -1,106 +1,132 @@
-# =====================================================
-# Python & Bytecode
-# =====================================================
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+# =============================================================================
+# .gitignore — Smart Cart AI Recycling System
+# =============================================================================
 
-# Virtual Environments
-venv/
-.venv/
-env/
-.env/
-ENV/
-env.bak/
-venv.bak/
-
-# Environment Variables & Secrets
+# ── Secrets (NEVER commit) ────────────────────────────────────────────────────
+secrets.h
+**/secrets.h
+*.env
 .env
 .env.*
 !.env.example
 
-# IDEs & Editors
-.vscode/
-.idea/
-*.sublime-project
-*.sublime-workspace
-.project
-.settings/
+# ── PlatformIO Build Artifacts ────────────────────────────────────────────────
+.pio/
+**/. pio/
+libdeps/
+**/libdeps/
 
-# Operating System Files
-.DS_Store
-Thumbs.db
-ehthumbs.db
-[Dd]esktop.ini
-$RECYCLE.BIN/
+# ── Python — Bytecode & Cache ─────────────────────────────────────────────────
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
 
-# Logs & Databases
-*.log
-*.sqlite
-*.sqlite3
-*.db
+# ── Python — Virtual Environments ─────────────────────────────────────────────
+venv/
+.venv/
+env/
+ENV/
+ServerV3/venv/
+ServerV3/.venv/
 
-# =====================================================
-# Machine Learning & AI Models (Weights & Large Files)
-# =====================================================
+# ── AI Model Weights (large binary files) ─────────────────────────────────────
 *.pt
-*.pth
 *.onnx
-*.bin
-*.ts
 *.engine
 *.tflite
-*.weights
-*.h5
-*.hdf5
-*.safetensors
-mobileclip_blt.ts
-mobileclip2_b.ts
-ServerV2/Ai/
+*.torchscript
+# Keep placeholders if they exist
+!Ai/Model/.gitkeep
+!Ai/Model/README.md
+!ServerV3/Ai/Model/.gitkeep
+!ServerV3/Ai/Model/README.md
 
-# =====================================================
-# Server Artifacts & Uploads
-# =====================================================
-ServerV2/image/
-ServerV2/images/
-ServerV2/videos/
-ServerV2/video/
+# ── Fleet Database & Runtime Data ─────────────────────────────────────────────
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+ServerV3/data/*
+!ServerV3/data/.gitkeep
+!ServerV3/data/scans/
+ServerV3/data/scans/*
+!ServerV3/data/scans/.gitkeep
 
-# =====================================================
-# Arduino & Embedded / ESP32 Build Outputs
-# =====================================================
-.pio/
-.pioenvs/
-.piolibdeps/
+# ── Test Results (runtime generated) ──────────────────────────────────────────
+ServerV3/app/test_system/test_results.json
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+ServerV3/logs/
+
+# ── Node / Frontend ──────────────────────────────────────────────────────────
+node_modules/
+**/node_modules/
+dist/
+ServerV3/web/dist/
 build/
-*.hex
+.next/
+.nuxt/
+*.tsbuildinfo
+.cache/
+.parcel-cache/
+
+# ── IDE & Editor ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.code-workspace
+*.suo
+*.user
+*.sln
+*.njsproj
+*.ntvs*
+
+# ── OS Generated ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+
+# ── Compiled / Binary (Firmware outputs) ──────────────────────────────────────
 *.bin
 *.elf
-*.bin.gz
+*.hex
 *.map
+*.o
+*.obj
+*.a
+*.lib
+# Exception: keep partition CSV
+!firmware_cam/partitions.csv
 
-# =====================================================
-# Documentation & Screenshots (Local)
-# =====================================================
-/Docs/
-*.png
-*.jpg
-*.jpeg
+# ── Testing artifacts ─────────────────────────────────────────────────────────
+Testing/**/.pio/
+Testing/**/libdeps/
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+*.orig
+*.BACKUP.*
+*.BASE.*
+*.LOCAL.*
+*.REMOTE.*
+# ── Doc ────────────────────────────────────────────────────────────────────────────
+DOC/
+AGENTS/
+AGENTS.md
+pio.txt
+command mange.txt
+# ── Package manager lock files (optional — uncomment if you don't want them) ─
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml

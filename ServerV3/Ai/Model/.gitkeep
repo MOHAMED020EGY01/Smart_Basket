@@ -1,0 +1,3 @@
+# Keep this directory tracked in git.
+# Model weights (*.pt, *.onnx, etc.) are ignored.
+# Place 'best.pt' here.

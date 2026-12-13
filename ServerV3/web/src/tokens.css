@@ -1,0 +1,582 @@
+/* Brand Tokens - SANAA Design System */
+
+:root {
+  /* Brand palette */
+  --g9: #0A3626;        /* footer, dark background */
+  --g8: #0F3F2C;        /* banner, card headers, borders, buttons */
+  --g7: #1B6B45;        /* hover, chart bars, accents */
+  --leaf: #5BAA3C;      /* accent, selected-row edge, highlights */
+  --gold: #D4A52F;      /* icons on dark, highlight numbers */
+  --cream: #F6F8F1;     /* page bg */
+  --card: #FFFFFF;      /* surface bg */
+  --line: #CFD9C8;      /* subtle borders and dividers */
+  --ink: #17301F;       /* primary text */
+  --dim: #5E6F63;       /* secondary / muted text */
+  --track: #E4EADD;     /* progress track */
+  --gold-note: #EBDCA8; /* alert/note bar bg */
+  --gold-note-text: #4B3A00;
+  --danger: #B3261E;    /* error & danger state */
+
+  /* Class colors - Standardized with AI Engine */
+  --color-can: #0D47A1;       /* Dark Blue (RGB: 13, 71, 161 / BGR: 255, 0, 0) */
+  --color-glass: #00E5FF;     /* Light Sky Blue / Cyan (RGB: 0, 229, 255 / BGR: 255, 242, 0) */
+  --color-bottle: #00E676;    /* Pure Green (RGB: 0, 230, 118 / BGR: 0, 255, 0) */
+  --color-plastic: #00E676;   /* Alias for bottle */
+
+  /* Status chips */
+  --chip-online-text: #2F7D32;
+  --chip-online-bg: #E3F1DA;
+  --chip-full-text: #8A5A00;
+  --chip-full-bg: #F6E7B6;
+  --chip-offline-text: #B3261E;
+  --chip-offline-bg: #F8DAD7;
+
+  /* Typography */
+  --font-arabic: 'Cairo', Tahoma, system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Code', 'Courier New', monospace;
+
+  /* Radii */
+  --radius-card: 18px;
+  --radius-chip: 99px;
+  --radius-btn: 12px;
+
+  /* Card border */
+  --border-card: 2px solid var(--g8);
+
+  /* Spacing Scale */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-22: 22px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  /* Layout Spacing (fluid responsive) */
+  --page-padding: 48px;
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --page-padding: 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-padding: 16px;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: var(--font-arabic);
+  background-color: var(--cream);
+  color: var(--ink);
+  direction: rtl;
+  text-align: right;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--cream);
+  color: var(--ink);
+}
+
+/* Numerics tabular styling */
+.num-tabular, [data-num], .mono-val, .badge, .kpi-num, .spec-value, .gauge-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-val {
+  font-family: var(--font-mono);
+  direction: ltr;
+  display: inline-block;
+  unicode-bidi: isolate;
+}
+
+/* Base button */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--space-8) var(--space-16);
+  border-radius: var(--radius-btn);
+  font-family: var(--font-arabic);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 2px solid var(--g8);
+  background: var(--g8);
+  color: #FFFFFF;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn:hover {
+  background: var(--g7);
+  border-color: var(--g7);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--g8);
+  border: 2px solid var(--g8);
+}
+
+.btn-secondary:hover {
+  background: #EAF0E3;
+  color: var(--g8);
+  border-color: var(--g8);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #FFFFFF;
+}
+
+.btn-danger:hover {
+  background: #8F1C15;
+  border-color: #8F1C15;
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--gold);
+  stroke-width: 2;
+  fill: none;
+}
+
+.btn-secondary svg {
+  stroke: var(--g8);
+}
+
+/* Standard Icon Utility (.ic) */
+.ic {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ic.sm {
+  width: 16px;
+  height: 16px;
+}
+
+.ic.lg {
+  width: 32px;
+  height: 32px;
+}
+
+/* Safety net: zero specificity (:where) so it never overrides specific component height/width styles */
+:where(svg:not([width]):not(.ic):not(.ring-svg):not(.hourly-chart-svg)) {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Status Chips */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6, 6px);
+  padding: 4px 12px;
+  border-radius: var(--radius-chip);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  width: fit-content;
+}
+
+.status-chip.online {
+  background-color: var(--chip-online-bg);
+  color: var(--chip-online-text);
+  border: 1px solid #BFE3AD;
+}
+
+.status-chip.full {
+  background-color: var(--chip-full-bg);
+  color: var(--chip-full-text);
+  border: 1px solid #E6D298;
+}
+
+.status-chip.offline {
+  background-color: var(--chip-offline-bg);
+  color: var(--chip-offline-text);
+  border: 1px solid #EBBAB5;
+}
+
+.status-chip svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  fill: none;
+}
+
+/* Banner Component (Shared) */
+.sanaa-banner {
+  background-color: var(--g8);
+  border-bottom: 6px solid var(--leaf);
+  padding: var(--space-24) var(--page-padding);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-24);
+  position: relative;
+}
+
+.banner-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.banner-title {
+  font-size: clamp(26px, 4vw, 44px);
+  font-weight: 900;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+
+.banner-title em {
+  font-style: normal;
+  color: #9BD36F;
+}
+
+.banner-subtitle {
+  font-size: 16px;
+  color: #BFD3C5;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+
+.banner-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-top: var(--space-8);
+}
+
+.banner-link {
+  color: #BFD3C5;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6, 6px);
+  padding: 6px 14px;
+  border-radius: var(--radius-btn);
+  border: 1px solid rgba(191, 211, 197, 0.3);
+  transition: all 0.2s ease;
+}
+
+.banner-link:hover, .banner-link.active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border-color: var(--leaf);
+}
+
+.banner-link svg {
+  width: 16px;
+  height: 16px;
+  stroke: var(--gold);
+  stroke-width: 2;
+  fill: none;
+}
+
+.banner-logo-panel {
+  background: #FFFFFF;
+  border-radius: 18px;
+  padding: 10px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+  flex-shrink: 0;
+}
+
+.banner-logo-img {
+  height: 92px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .sanaa-banner {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--space-16);
+  }
+  .banner-logo-panel {
+    align-self: flex-start;
+    padding: 8px 16px;
+  }
+  .banner-logo-img {
+    height: 56px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .sanaa-banner {
+    padding: var(--space-12) var(--page-padding);
+  }
+  .banner-logo-img {
+    height: 44px;
+  }
+}
+
+/* Demo badge chip in banner */
+.demo-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: var(--radius-chip);
+  background: rgba(212, 165, 47, 0.2);
+  border: 1px solid var(--gold);
+  color: #FFE699;
+  font-size: 12px;
+  font-weight: 700;
+  margin-inline-start: var(--space-8);
+}
+
+/* Section Header Component */
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-block-end: var(--space-22);
+}
+
+.sec-num {
+  width: 38px;
+  height: 38px;
+  background-color: var(--g8);
+  color: #FFFFFF;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sec-en {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--g7);
+  text-transform: uppercase;
+}
+
+.sec-ar {
+  font-family: var(--font-arabic);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.sec-rule {
+  flex: 1;
+  height: 2px;
+  background-color: var(--line);
+  margin-inline-start: var(--space-8);
+}
+
+@media (max-width: 479px) {
+  .sec-en {
+    display: none;
+  }
+}
+
+/* Card Component */
+.sanaa-card {
+  background: var(--card);
+  border: var(--border-card);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(15, 63, 44, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.card-header-strip {
+  background-color: var(--g8);
+  color: #FFFFFF;
+  padding: var(--space-12) var(--space-22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.card-header-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: 19px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.card-header-title svg {
+  width: 22px;
+  height: 22px;
+  stroke: var(--gold);
+  stroke-width: 2;
+  fill: none;
+  flex-shrink: 0;
+}
+
+.card-header-caption {
+  font-size: 13px;
+  color: #BFD3C5;
+  font-weight: 500;
+}
+
+.card-body {
+  padding: var(--space-22);
+  flex: 1;
+}
+
+/* Gold note banner */
+.gold-note-bar {
+  background-color: var(--gold-note);
+  color: var(--gold-note-text);
+  border: 1px solid #D6BE6B;
+  border-radius: 12px;
+  padding: var(--space-12) var(--space-16);
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-block-end: var(--space-16);
+}
+
+.gold-note-bar svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--gold-note-text);
+  stroke-width: 2.2;
+  fill: none;
+  flex-shrink: 0;
+}
+
+/* Chevron Flow Strip */
+.chevron-flow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin-block: var(--space-32);
+  user-select: none;
+}
+
+.flow-step {
+  padding: var(--space-12) var(--space-8);
+  text-align: center;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.flow-step.s1 { background: var(--g8); }
+.flow-step.s2 { background: var(--g7); }
+.flow-step.s3 { background: #3E8F3A; }
+.flow-step.s4 { background: #B88A1B; }
+
+.flow-step-en {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.9;
+  letter-spacing: 0.05em;
+}
+
+@media (max-width: 599px) {
+  .chevron-flow {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+/* Footer Component */
+.sanaa-footer {
+  background-color: var(--g9);
+  color: #FFFFFF;
+  padding: var(--space-24) var(--page-padding);
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  flex-wrap: wrap;
+}
+
+.footer-brand {
+  font-size: 14px;
+  font-weight: 600;
+  color: #E6EFEA;
+}
+
+.footer-quote {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #9EC0AB;
+  direction: ltr;
+}
+
+@media (max-width: 599px) {
+  .sanaa-footer {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+  }
+}
+
+/* Motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+}
