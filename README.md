@@ -1,5 +1,7 @@
 # ♻️ Smart Cart AI Recycling System
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 > An end-to-end, AI-powered smart recycling bin that senses, sees, classifies, and physically sorts recyclables — autonomously.
 
 **Python 3.12+** · **FastAPI** · **YOLO26 (Ultralytics)** · **PyTorch** · **React 19** · **TypeScript** · **PlatformIO (ESP32)**
@@ -463,4 +465,8 @@ Commands are delivered **at-least-once** (pending → delivered → acked), with
 
 ## License
 
-This project is provided for academic and demonstration purposes. Add a license file if you intend to distribute it.
+This project is licensed under the **Apache License 2.0**.
+
+See the full license text in the [`LICENSE`](LICENSE) file.
+
+**Copyright 2026 MOHAMED020EGY01**
