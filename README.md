@@ -1,569 +1,466 @@
-<div align="center">
+# ♻️ Smart Cart AI Recycling System
 
-# ♻️ Smart Cart AI — Recycling System
+> An end-to-end, AI-powered smart recycling bin that senses, sees, classifies, and physically sorts recyclables — autonomously.
 
-**نظام سلة ذكية بالذكاء الاصطناعي لفرز المواد القابلة لإعادة التدوير تلقائياً**
+**Python 3.12+** · **FastAPI** · **YOLO26 (Ultralytics)** · **PyTorch** · **React 19** · **TypeScript** · **PlatformIO (ESP32)**
 
-An AI-powered smart recycling bin that **identifies** waste materials (can · glass · bottle) using real-time **YOLOv8 Instance Segmentation**, automatically opens the correct servo-driven door, and provides visual (LCD) + audio (MP3) feedback — all orchestrated across a dual-microcontroller architecture with a full-stack web dashboard.
-
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![PlatformIO](https://img.shields.io/badge/PlatformIO-ESP32-FF7F00?logo=platformio&logoColor=white)](https://platformio.org)
-[![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-6C3483?logo=ultralytics)](https://docs.ultralytics.com)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-
-</div>
+![Programming languages and technology stack](assets/tech-stack.svg)
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
-- [System Overview](#-system-overview)
-- [Architecture](#-architecture)
-- [Hardware Components](#-hardware-components)
-- [Project Structure](#-project-structure)
-- [Prerequisites](#-prerequisites)
-- [Quick Start](#-quick-start)
-- [Configuration](#-configuration)
-- [Management CLI](#-management-cli)
-- [Web Dashboard](#-web-dashboard)
-- [UART Protocol](#-uart-protocol)
-- [Operating Modes](#-operating-modes)
-- [API Reference](#-api-reference)
-- [Documentation](#-documentation)
-- [Troubleshooting](#-troubleshooting)
-- [Contributing](#-contributing)
-
----
-
-## 🔭 System Overview
-
-The Smart Cart is an **end-to-end automated recycling solution** built as a graduation project. When a user approaches the bin with a recyclable item:
-
-1. **Ultrasonic sensor** detects the object (< 50 cm)
-2. **ESP32-CAM** captures a JPEG frame
-3. **FastAPI server** runs YOLOv8 segmentation inference on CUDA
-4. **Classification result** (`can` / `glass` / `bottle`) is sent back
-5. **Servo motor** opens the matching compartment door
-6. **Limit switches** confirm full door travel
-7. **LCD display** and **MP3 audio** provide user feedback
-8. The door closes automatically and the system resets
-
-> The entire cycle completes in under **3 seconds** on CUDA-enabled hardware.
+- [Overview](#overview)
+- [System at a Glance](#system-at-a-glance)
+- [Key Features](#key-features)
+- [System Architecture](#system-architecture)
+- [Hardware](#hardware)
+- [How It Works — Workflows](#how-it-works--workflows)
+  - [1. Normal Basket Mode](#1-normal-basket-mode-event-driven-forward-only)
+  - [2. Test & Diagnostic Mode](#2-test--diagnostic-mode-isolated-sandbox)
+- [UART Protocol](#uart-protocol)
+- [Project Structure](#project-structure)
+- [Tech Stack](#tech-stack)
+- [Getting Started](#getting-started)
+- [Unified CLI — `manage.ps1`](#unified-cli--manageps1)
+- [API Reference](#api-reference-serverv3--port-8000)
+- [Fleet Sync Protocol](#fleet-sync-protocol)
+- [Configuration](#configuration-environment-variables)
+- [Security Notes](#security-notes)
+- [Design Principles](#design-principles)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
-## 🏗 Architecture
+## Overview
 
-The system follows a **dual-microcontroller** design with strict separation of concerns:
+The **Smart Cart AI Recycling System** converts a conventional waste bin into an autonomous sorting machine. When a user approaches with a recyclable item, an ultrasonic sensor detects the presence, an onboard camera captures a frame, and a **YOLO26 instance-segmentation model** classifies it as `can`, `glass`, or `bottle`. The system then opens the dedicated servo-driven door, verifies the door travel with limit switches, and delivers LCD + MP3 feedback — with every cycle streamed to a live web dashboard.
+
+The design is split across **four cooperating layers**: a physically air-gapped controller, a camera-equipped network gateway, an AI edge server, and a real-time operator dashboard.
+
+---
+
+## System at a Glance
+
+| Aspect | Detail |
+|--------|--------|
+| **Classification classes** | `can`, `glass`, `bottle` (models may also emit `other` / reject) |
+| **Detection range** | Stable presence within **50 cm** (HC-SR04) |
+| **Inference backend** | YOLO26 segmentation on CUDA (CPU fallback supported) |
+| **Inter-controller link** | UART @ **115200 baud**, `\n`-terminated text lines |
+| **Fleet persistence** | SQLite (WAL mode) |
+| **Edge server** | FastAPI + Uvicorn on port **8000** |
+| **Operator surface** | React 19 dashboard (`/dashboard`) + diagnostics (`/test`) |
+| **Microcontroller targets** | ESP32-WROOM-32U, ESP32-CAM (OV2640) |
+
+---
+
+## Key Features
+
+- **AI-powered classification** — YOLO26 segmentation with a confidence gate that rejects low-certainty items.
+- **Deterministic, event-driven firmware** — fully non-blocking state machines on both microcontrollers, with no `delay()` or `pulseIn()` in the main loop.
+- **Single-gateway, air-gapped topology** — the ESP32-WROOM-32U has no Wi-Fi/BLE; all networking flows through the ESP32-CAM over one shared UART bus.
+- **Microbus telemetry** — switch, distance, and state data ride forward on the natural sorting sequence, eliminating reverse-polling in normal operation.
+- **Fleet management** — idempotent device sync (boot/sequence decision table), at-least-once command delivery, and computed fill-level and online status.
+- **Hardware diagnostic sandbox** — an isolated test mode that exercises every sensor and actuator individually from the dashboard.
+- **Responsive operator dashboard** — React 19 + TypeScript, served directly by FastAPI.
+
+---
+
+## System Architecture
+
+![Smart Cart AI system architecture](assets/architecture.svg)
+
+**Layer responsibilities**
+
+| Layer | Hardware / Stack | Responsibility |
+|-------|------------------|----------------|
+| **Body** | ESP32-WROOM-32U | Drives 3 servos, 6 limit switches, 16x2 I²C LCD, DFPlayer Mini MP3, and the HC-SR04 ultrasonic sensor. Air-gapped by design. |
+| **Eye & Gateway** | ESP32-CAM (OV2640) | Captures JPEG frames, hosts an HTTP server on port 80, and proxies diagnostic requests to the WROOM over UART. |
+| **Brain** | FastAPI + YOLO26 | Segments and classifies frames on GPU, persists fleet data in SQLite, and serves the dashboard. |
+| **UI** | React 19 + Vite | Real-time fleet monitoring and a hardware diagnostics workbench. |
+
+---
+
+## Hardware
+
+### ESP32-WROOM-32U (`firmware_main/src/CONFIG/pins.h`)
+
+| GPIO | Function |
+|------|----------|
+| `5` | HC-SR04 TRIG (output) |
+| `15` | HC-SR04 ECHO (input via level divider, hardware interrupt) |
+| `16 / 17` | UART2 RX / TX → ESP32-CAM (`GPIO 1` / `GPIO 3`) |
+| `25 / 26 / 27` | Servo PWM — CAN / GLASS / BOTTLE (LEDC) |
+| `18 / 19` | Limit switch — CAN Open / Close |
+| `23 / 4`  | Limit switch — GLASS Open / Close |
+| `13 / 14` | Limit switch — BOTTLE Open / Close |
+| `21 / 22` | I²C SDA / SCL (PCF8574 LCD @ `0x27`) |
+| `33 / 32` | MP3 RX / TX (HardwareSerial → DFPlayer Mini) |
+
+### ESP32-CAM (`firmware_cam/src/CONFIG/system_config.h`)
+
+| GPIO | Function |
+|------|----------|
+| `3` | U0RXD → WROOM TX |
+| `1` | U0TXD → WROOM RX |
+| OV2640 | Dedicated D0–D7, XCLK, PCLK, VSYNC, HREF, SIOD, SIOC bus |
+
+> ⚠️ **Critical rule** — UART0 on the CAM is physically wired to the WROOM. **No debug `Serial.print` is permitted** in production firmware; any output would corrupt the shared bus.
+
+---
+
+## How It Works — Workflows
+
+The system operates in exactly **one of two mutually exclusive modes**, guaranteeing bus stability and safety interlocks.
+
+### 1. Normal Basket Mode (Event-Driven, Forward-Only)
+
+In normal operation the CAM and dashboard **never poll** the WROOM. All telemetry is piggybacked forward onto the natural sorting sequence — the **Microbus pattern**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant WROOM as ESP32-WROOM (Body)
+    participant CAM as ESP32-CAM (Gateway)
+    participant SVR as ServerV3 (FastAPI + YOLO26)
+
+    User->>WROOM: Approaches item (< 50 cm to HC-SR04)
+    Note over WROOM: Non-blocking interrupt confirms stable presence
+    WROOM->>WROOM: LCD "Scanning..." + play scan audio
+    WROOM->>CAM: UART: CAPTURE (+ switches, distance, counts)
+    CAM->>CAM: Capture OV2640 JPEG frame
+    CAM->>WROOM: UART: PROCESS
+    Note over WROOM: Hold "Scanning..." >= 700 ms, then "Processing..."
+    CAM->>SVR: HTTP POST /scan (raw JPEG + telemetry header)
+    Note over SVR: YOLO26-seg infers class (can / glass / bottle)
+    SVR-->>CAM: HTTP 200 { class_id, confidence }
+    CAM->>WROOM: UART: RESULT:CAN
+    WROOM->>WROOM: Open CAN servo -> wait for open limit switch
+    WROOM->>WROOM: Hold door open (DOOR_WAIT_OPEN_MS) -> close servo
+    WROOM-->>WROOM: Close limit switch pressed -> stop servo
+    WROOM->>WROOM: LCD "Thank You!" + play thanks audio
+    WROOM->>CAM: UART: READY (cycle reset)
+```
+
+**WROOM state machine** (`workflow.h`)
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Web Browser / Dashboard                   │
-│               React 19 + TypeScript + Vite                  │
-└──────────────────────────┬──────────────────────────────────┘
-                           │ HTTP (Port 8000)
-                           ▼
-┌─────────────────────────────────────────────────────────────┐
-│                   FastAPI ServerV3 (Edge PC)                │
-│  • YOLOv8 Instance Segmentation (CUDA)                      │
-│  • Fleet Management (SQLite)                                │
-│  • Hardware Diagnostics Proxy                               │
-│  • POST /scan → AI Inference                                │
-└──────────────────────────┬──────────────────────────────────┘
-                           │ HTTP / Wi-Fi 2.4 GHz
-                           ▼
-┌─────────────────────────────────────────────────────────────┐
-│              ESP32-CAM — "The Eye & Gateway"                │
-│  • OV2640 Camera (JPEG capture)                             │
-│  • HTTP Client (uploads frames to /scan)                    │
-│  • HTTP Server (:80) (test proxy)                           │
-│  • Wi-Fi connected                                          │
-└──────────────────────────┬──────────────────────────────────┘
-                           │ 3.3V Hardware UART (115200 baud)
-                           ▼
-┌─────────────────────────────────────────────────────────────┐
-│            ESP32-WROOM-32U — "The Physical Body"            │
-│  • 3 Servo Motors (CAN / GLASS / BOTTLE doors)              │
-│  • 6 Limit Switches (open/close confirmation)               │
-│  • HC-SR04 Ultrasonic Sensor (non-blocking interrupt)       │
-│  • 16×2 I2C LCD Display                                     │
-│  • DFPlayer Mini MP3 Module                                 │
-│  • ⚡ Air-gapped: No Wi-Fi, No Bluetooth                   │
-└─────────────────────────────────────────────────────────────┘
+HOMING → READY → CAPTURE → PROCESS → ACCEPTED → DOOR_OPENING
+      → DOOR_WAIT_OPEN → DOOR_CLOSING → THANK_YOU → COOLDOWN → READY
 ```
 
-### Key Design Decisions
+plus `REJECT_DISPLAY`, `ERROR_DISPLAY`, and `TEST` branches.
 
-| Principle | Rationale |
-|---|---|
-| **Air-gapped WROOM** | Physical actuators are immune to network lag, disconnections, or remote attacks |
-| **Forward-only event bus** | In Normal Mode, telemetry rides on the natural sorting sequence — no polling |
-| **Shared UART protocol** | Single header file (`shared/uart_protocol.h`) is the source of truth for both firmwares |
-| **Modular firmware** | Each subsystem (servo, switches, LCD, MP3, UART) is a separate module |
+**CAM state machine** (`workflow.h`): `BOOT → IDLE → UPLOAD → REPORT → WAIT_READY → IDLE`, triggered by the `CAPTURE` event from the WROOM.
 
----
+### 2. Test & Diagnostic Mode (Isolated Sandbox)
 
-## 🔧 Hardware Components
+Entered from the dashboard. Both microcontrollers pause their autonomous logic so the UART bus becomes a safe, point-to-point request/response channel.
 
-### Bill of Materials
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Developer (Web UI)
+    participant SVR as ServerV3
+    participant CAM as ESP32-CAM
+    participant WROOM as ESP32-WROOM
 
-| Component | Quantity | Purpose |
-|---|:---:|---|
-| ESP32-WROOM-32U (38-pin) | 1 | Main controller — actuators & sensors |
-| ESP32-CAM (AI-Thinker) | 1 | Camera & Wi-Fi gateway |
-| OV2640 Camera Module | 1 | Image capture (bundled with ESP32-CAM) |
-| MG996R Servo Motors | 3 | Door actuation (CAN / GLASS / BOTTLE) |
-| HC-SR04 Ultrasonic Sensor | 1 | Proximity detection |
-| Limit Switches | 6 | Door open/close confirmation (2 per door) |
-| 16×2 I2C LCD (PCF8574) | 1 | User status display |
-| DFPlayer Mini + Speaker | 1 | Audio feedback (MP3 playback) |
-| FTDI USB-TTL Adapter | 1 | Flashing ESP32-CAM |
-| 5V Power Supply | 1 | Servo & peripheral power |
-| 3.3V ↔ 5V Level Shifter | 1 | UART & PWM signal conversion |
+    Dev->>SVR: POST /api/test/mode/enter
+    SVR->>CAM: POST /test/mode/enter
+    CAM->>WROOM: UART: TEST:ENTER
+    Note over WROOM: FSM -> State::TEST (HC trigger disabled)
+    Dev->>SVR: POST /api/test/run/{test_id}
+    SVR->>CAM: proxy request
+    CAM->>WROOM: UART: TEST:DISTANCE / SWITCHES / LCD / MP3 / SERVO
+    WROOM-->>CAM: RESP:{...json...}
+    CAM-->>SVR: JSON result -> Dev
+    Dev->>SVR: POST /api/test/mode/exit
+    SVR->>CAM: POST /test/mode/exit
+    CAM->>WROOM: UART: TEST:EXIT
+    Note over WROOM: HOMING routine (close all doors), re-enable HC-SR04 -> READY
+```
 
-### Pin Mapping
+**Available diagnostic commands (CAM → WROOM):**
 
-<details>
-<summary><b>ESP32-WROOM-32U Pinout</b></summary>
+| Command | Purpose |
+|---------|---------|
+| `TEST:STATUS` | Overall controller status |
+| `TEST:SWITCHES` | Snapshot of all 6 limit switches |
+| `TEST:I2C` | I²C bus / LCD presence scan |
+| `TEST:DISTANCE` | Multi-sample HC-SR04 reading |
+| `TEST:LCD:<preset>` | Render a preset test string |
+| `TEST:MP3:<track>:<vol>` | Trigger test audio |
+| `TEST:SERVO:<door>:<action>` | Direct servo jog |
+| `TEST:STOP` | Emergency all-actuator halt |
+| `TEST:ENTER` / `TEST:EXIT` | Enter / leave test mode |
 
-| Function | GPIO | Notes |
-|---|:---:|---|
-| HC-SR04 TRIG | 5 | Output |
-| HC-SR04 ECHO | 15 | Input via voltage divider + HW interrupt |
-| UART2 RX (from CAM) | 16 | HardwareSerial(2) |
-| UART2 TX (to CAM) | 17 | HardwareSerial(2) |
-| Servo CAN | 25 | LEDC PWM |
-| Servo GLASS | 26 | LEDC PWM |
-| Servo BOTTLE | 27 | LEDC PWM |
-| Switch CAN Open/Close | 18 / 19 | Active LOW, internal pull-up |
-| Switch GLASS Open/Close | 23 / 4 | Active LOW, internal pull-up |
-| Switch BOTTLE Open/Close | 13 / 14 | Active LOW, internal pull-up |
-| I2C SDA / SCL | 21 / 22 | LCD at address `0x27` |
-| MP3 Serial RX / TX | 33 / 32 | HardwareSerial(1) → DFPlayer |
-
-</details>
-
-<details>
-<summary><b>ESP32-CAM Pinout</b></summary>
-
-| Function | GPIO | Notes |
-|---|:---:|---|
-| UART0 RX (U0RXD) | 3 | ← WROOM GPIO 17 |
-| UART0 TX (U0TXD) | 1 | → WROOM GPIO 16 |
-| Camera Bus | D0–D7, XCLK, PCLK, VSYNC, HREF | OV2640 parallel interface |
-| SCCB (I2C) | SIOD (26) / SIOC (27) | Camera control bus |
-| Flash LED | 4 | Optional |
-
-> ⚠️ **UART0 is shared with the WROOM link.** No `Serial.print()` in production code!
-
-</details>
+> 🛡️ Test mode also **auto-exits after 5 minutes** of HTTP inactivity, re-enabling the HC-SR04 trigger for safety.
 
 ---
 
-## 📁 Project Structure
+## UART Protocol
+
+Defined once in [`shared/uart_protocol.h`](file:///d:/Project/Multi%20project%20integration/SmartBasket/Final_Project_V2/shared/uart_protocol.h) and shared by both firmwares. Text lines, `\n`-terminated, **115200 baud**.
+
+| Direction | Message | Meaning |
+|-----------|---------|---------|
+| WROOM → CAM | `CAPTURE` | Trigger a camera capture (payload carries telemetry) |
+| WROOM → CAM | `BUSY` / `READY` | Cycle in progress / ready for next item |
+| CAM → WROOM | `PROCESS` | Frame captured, upload to AI server in progress |
+| CAM → WROOM | `RESULT:CAN` / `:GLASS` / `:BOTTLE` / `:REJECT` | Classification result |
+| CAM → WROOM | `ERROR:<code>` | `WIFI`, `CAM_FAIL`, `SERVER_TIMEOUT`, `BAD_RESPONSE` |
+| Both | `PING` / `PONG` | Liveness check |
+| CAM → WROOM | `TEST:*` | Diagnostic commands (test mode only) |
+| WROOM → CAM | `RESP:<json>` | Diagnostic response |
+
+---
+
+## Project Structure
 
 ```
 Final_Project_V2/
-├── firmware_main/              # ESP32-WROOM firmware (PlatformIO)
-│   ├── platformio.ini
+├── firmware_main/            # ESP32-WROOM-32U firmware (actuators & sensors)
 │   └── src/
-│       ├── main.cpp
-│       ├── CONFIG/             # Pin definitions & system constants
-│       ├── HC-SR04/            # Ultrasonic sensor (non-blocking interrupt)
-│       ├── LCD/                # I2C LCD display driver
-│       ├── MP3/                # DFPlayer Mini audio controller
-│       ├── SERVO/              # 3-channel servo manager
-│       ├── SWITCHES/           # 6 limit switch reader
-│       ├── UART/               # UART2 message handler
-│       └── WORKFLOW/           # Main FSM (State Machine)
-│
-├── firmware_cam/               # ESP32-CAM firmware (PlatformIO)
-│   ├── platformio.ini
-│   ├── partitions.csv
+│       ├── CONFIG/           # pins.h, timing_config.h, switch_map.h, secrets.example.h
+│       ├── WORKFLOW/         # FSM + door sequencing
+│       ├── SERVO/ SWITCHES/  # Actuator & limit-switch drivers
+│       ├── LCD/ MP3/ HC-SR04/# Peripherals
+│       └── UART/             # UART link + test handler
+├── firmware_cam/             # ESP32-CAM firmware (camera + network gateway)
 │   └── src/
-│       ├── main.cpp
-│       ├── AI/                 # HTTP client → POST /scan
-│       ├── CAMERA/             # OV2640 init & capture
-│       ├── CONFIG/             # Wi-Fi secrets & system config
-│       ├── HC-SR04/            # Distance reader (CAM-side)
-│       ├── TEST/               # Test mode proxy handler
-│       ├── UART/               # UART0 message handler
-│       ├── WIFI/               # Wi-Fi connection manager
-│       └── WORKFLOW/           # CAM-side state machine
-│
-├── ServerV3/                   # FastAPI AI Server
-│   ├── main.py                 # Application entry point
-│   ├── requirements.txt        # Python dependencies
-│   ├── Ai/Model/               # YOLOv8 model weights (best.pt)
+│       ├── CONFIG/           # system_config.h, secrets.example.h
+│       ├── CAMERA/ AI/       # OV2640 driver + AI HTTP client
+│       ├── WIFI/ UART/       # Connectivity + WROOM link
+│       └── TEST/             # HTTP test server
+├── shared/
+│   └── uart_protocol.h       # Single source of truth for the UART contract
+├── ServerV3/                 # FastAPI + YOLO26 edge server
+│   ├── main.py               # App entry point (port 8000)
 │   ├── app/
-│   │   ├── core/               # Inference routes, model loader, config
-│   │   ├── fleet/              # Multi-basket fleet management + SQLite
-│   │   └── test_system/        # Diagnostic mode routes & simulator
-│   ├── data/                   # SQLite DB & scan images (git-ignored)
-│   ├── tools/                  # Utility scripts (seed, simulate, capture)
-│   └── web/                    # React 19 + TypeScript Dashboard
-│       ├── src/
-│       │   ├── components/     # Header, KPI, BasketList, Diagnostics, etc.
-│       │   └── App.tsx         # Main application component
-│       ├── package.json
-│       └── vite.config.js
-│
-├── shared/                     # Cross-firmware shared code
-│   └── uart_protocol.h        # Single source of truth for UART messages
-│
-├── Sound/                      # Audio assets for DFPlayer Mini
-│   ├── mp3/                    # MP3 format (for DFPlayer)
-│   └── *.wav                   # WAV source files
-│
-├── AGENTS/                     # AI Agent documentation
-├── DOC/                        # Technical documentation & plans
-├── manage.ps1                  # Unified CLI launcher
-└── .gitignore
+│   │   ├── core/             # /scan, /health, model loader, config
+│   │   ├── fleet/            # SQLite fleet registry, sync, auth
+│   │   └── test_system/      # Hardware diagnostics API + simulator
+│   ├── Ai/Model/best.pt      # YOLO26 segmentation weights (git-ignored)
+│   └── web/                  # React 19 + TypeScript dashboard
+├── Sound/                    # MP3/WAV audio feedback files
+├── AGENTS/                   # In-depth engineering documentation
+├── manage.ps1                # Unified CLI (build / flash / run)
+└── README.md
 ```
 
 ---
 
-## 📦 Prerequisites
+## Tech Stack
 
-### Software
-
-| Tool | Version | Purpose |
-|---|---|---|
-| **Python** | 3.12+ | FastAPI server & YOLOv8 |
-| **Node.js** | 20+ | React dashboard build |
-| **PlatformIO** | Latest | ESP32 firmware compilation |
-| **CUDA Toolkit** | 11.8+ | GPU inference (optional, CPU fallback available) |
-
-### Hardware
-
-- NVIDIA GPU with CUDA support (recommended for real-time inference)
-- USB cable for ESP32-WROOM (Micro-USB)
-- FTDI USB-TTL adapter for ESP32-CAM flashing
-- 2.4 GHz Wi-Fi network
+| Domain | Technology |
+|--------|------------|
+| **Edge AI** | Ultralytics YOLO26 (segmentation), PyTorch, OpenCV, NumPy |
+| **Backend** | FastAPI, Uvicorn, Pydantic v2, SQLite |
+| **Frontend** | React 19, TypeScript 7, Vite |
+| **Firmware** | ESP-IDF / Arduino framework via PlatformIO (C++) |
+| **Tooling** | PowerShell automation (`manage.ps1`), PlatformIO CLI |
 
 ---
 
-## 🚀 Quick Start
+## Getting Started
 
-### 1. Clone the Repository
+### Prerequisites
 
-```bash
-git clone https://github.com/<your-username>/smart-cart-ai.git
-cd smart-cart-ai
-```
+| Tool | Version |
+|------|---------|
+| Python | 3.12+ |
+| Node.js | 20+ |
+| PlatformIO CLI | latest |
+| *(Optional)* NVIDIA GPU | CUDA for accelerated inference |
 
-### 2. Configure Wi-Fi Credentials
+### 1. Server (ServerV3)
 
-```bash
-cp firmware_cam/src/CONFIG/secrets.example.h firmware_cam/src/CONFIG/secrets.h
-```
-
-Edit `secrets.h` with your network details:
-
-```cpp
-namespace Secrets {
-    constexpr const char* WIFI_SSID     = "YourWiFiName";
-    constexpr const char* WIFI_PASSWORD = "YourPassword";
-    constexpr const char* SERVER_URL    = "http://192.168.1.100:8000";
-}
-```
-
-### 3. Install Server Dependencies
-
-```bash
+```powershell
 cd ServerV3
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 4. Place YOLOv8 Model
+Place your YOLO26 segmentation weights at `ServerV3/Ai/Model/best.pt`. If `best.pt` is absent, the server falls back to the bundled `yoloe-26x-seg.pt`.
 
-Download or train your YOLOv8 segmentation model and place it at:
-
-```
-ServerV3/Ai/Model/best.pt
-```
-
-### 5. Build the Web Dashboard
-
-```bash
-cd ServerV3/web
-npm install
-npm run build
-```
-
-### 6. Flash the Firmware
+### 2. Web Dashboard
 
 ```powershell
-# Flash ESP32-WROOM (auto-reset via USB)
-.\manage.ps1 -Action flash-main
-
-# Flash ESP32-CAM (GPIO0 → GND, then press RST)
-.\manage.ps1 -Action flash-cam -Port COM3
+npm --prefix ServerV3/web install
+npm --prefix ServerV3/web run build      # outputs ServerV3/web/dist (served by FastAPI)
 ```
 
-### 7. Start the Server
+### 3. Firmware Configuration
+
+Copy the template to a real secrets file and fill in your values. This file is **git-ignored**.
+
+```
+firmware_cam/src/CONFIG/secrets.example.h   ->   secrets.h
+firmware_main/src/CONFIG/secrets.example.h  ->   secrets.h
+```
+
+| Secret | Where | Purpose |
+|--------|-------|---------|
+| `WIFI_SSID` / `WIFI_PASSWORD` | CAM | 2.4 GHz Wi-Fi credentials |
+| `SERVER_URL` | CAM | `http://<PC_LAN_IP>:8000` |
+| `TEST_API_TOKEN` | WROOM / CAM | Must match the server's `TEST_TOKEN` |
+| `DEVICE_KEY` | WROOM | Must match the fleet's `DEVICE_KEY` |
+
+### 4. Flash & Run
 
 ```powershell
-# Production mode (real hardware + YOLO)
-.\manage.ps1 -Action run-prod
-
-# Test / simulator mode (no hardware needed)
-.\manage.ps1 -Action run-test
+.\manage.ps1 flash-main COM8     # Flash ESP32-WROOM-32U
+.\manage.ps1 flash-cam  COM3     # Flash ESP32-CAM (tie GPIO0 -> GND first)
+.\manage.ps1 run-prod            # Start server in production mode (real hardware)
 ```
-
-Open **http://localhost:8000/dashboard** in your browser 🎉
 
 ---
 
-## ⚙️ Configuration
-
-### Environment Variables
-
-| Variable | Default | Description |
-|---|---|---|
-| `TEST_SIM` | `0` | `1` = Simulator mode (no hardware required) |
-| `MOCK` | `0` | `1` = Skip YOLO model, return cycling mock predictions |
-| `TEST_WROOM_HOST` | — | IP address of ESP32-WROOM (Test Mode) |
-| `TEST_CAM_HOST` | — | IP address of ESP32-CAM |
-| `APP_HOST` | `0.0.0.0` | Server bind address |
-| `APP_PORT` | `8000` | Server bind port |
-
-### Firmware Configuration
-
-| File | Purpose |
-|---|---|
-| `firmware_cam/src/CONFIG/secrets.h` | Wi-Fi SSID, password, server URL (**git-ignored**) |
-| `firmware_cam/src/CONFIG/system_config.h` | Timeouts, thresholds, retry counts |
-| `firmware_main/src/CONFIG/pins.h` | GPIO pin assignments |
-| `shared/uart_protocol.h` | UART message definitions |
-
----
-
-## 🛠 Management CLI
-
-The `manage.ps1` script is the unified launcher for all project operations:
-
-```powershell
-.\manage.ps1 <command> [Port]
-```
+## Unified CLI — `manage.ps1`
 
 | Command | Description |
-|---|---|
-| `flash-cam [Port]` | Build & flash ESP32-CAM firmware |
-| `flash-main [Port]` | Build & flash ESP32-WROOM-32U firmware |
-| `monitor [Port]` | Open Serial Monitor at 115200 baud |
-| `ports` | Detect and list available COM serial ports |
-| `build-web` | Build React 19 + TypeScript dashboard (`npm run build`) |
-| `dev-web` | Start Vite development server with HMR |
-| `run-prod` | Start server in Production Mode (YOLO + Real Hardware) |
-| `run-test` | Start server in Diagnostic / Simulator Mode |
+|---------|-------------|
+| `flash-main [Port]` | Compile & flash the WROOM firmware |
+| `flash-cam [Port]` | Compile & flash the CAM firmware |
+| `build-web` | Build the React bundle (Vite) |
+| `dev-web` | Start the Vite dev server (HMR) |
+| `run-prod` | Run ServerV3 with the real model + real hardware |
+| `run-test` | Run ServerV3 in diagnostic / simulator mode (no hardware) |
 | `seed-demo` | Seed realistic demo fleet data into SQLite |
-| `clean` | Remove PlatformIO and Web build caches |
-| `help` | Show all available commands |
+| `monitor [Port]` | Open the serial monitor (115200 baud) |
+| `ports` | List available COM ports |
+| `clean` | Remove PlatformIO and Web build artifacts |
 
 ---
 
-## 🖥 Web Dashboard
+## API Reference (ServerV3 · port 8000)
 
-The React dashboard provides two main views:
+### Production Inference
 
-### Fleet Management Tab (`/dashboard`)
-- **KPI Cards** — Live statistics across all baskets
-- **Basket List** — Filterable, sortable table of all connected baskets
-- **Basket Detail** — Individual basket info, fill levels, and history
-- **Activity Feed** — Real-time event stream
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/health` | Health check |
+| `POST` | `/scan` | Classify an uploaded image (raw `image/jpeg` body or multipart). Optionally ingests `X-Basket-Telemetry`. |
 
-### Hardware Diagnostics Tab (`/test`)
-- **Servo Control** — Manual open/close each door
-- **Limit Switch Monitor** — Live state of all 6 switches
-- **Ultrasonic Sensor** — Live distance readings
-- **LCD Test** — Send custom messages to the display
-- **MP3 Test** — Play specific audio tracks
-- **Emergency Stop** — Halt all actuators immediately
+`POST /scan` response:
 
----
-
-## 📡 UART Protocol
-
-Communication between ESP32-CAM and ESP32-WROOM uses a text-based, newline-terminated protocol at **115200 baud, 3.3V**. The single source of truth is [`shared/uart_protocol.h`](shared/uart_protocol.h).
-
-### Normal Mode Messages
-
-| Direction | Message | Purpose |
-|---|---|---|
-| WROOM → CAM | `CAPTURE` | Trigger camera capture (includes telemetry) |
-| CAM → WROOM | `PROCESS` | Frame captured, uploading to server |
-| CAM → WROOM | `RESULT:CAN` | Classification: aluminium can |
-| CAM → WROOM | `RESULT:GLASS` | Classification: glass |
-| CAM → WROOM | `RESULT:BOTTLE` | Classification: plastic bottle |
-| CAM → WROOM | `RESULT:REJECT` | Below confidence threshold |
-| CAM → WROOM | `ERROR:<code>` | Error (WIFI, CAM_FAIL, SERVER_TIMEOUT, etc.) |
-| WROOM → CAM | `BUSY` | Door cycle in progress |
-| WROOM → CAM | `READY` | Cycle complete, system reset |
-
-### Diagnostic Mode Commands
-
-| Command | Response | Purpose |
-|---|---|---|
-| `TEST:ENTER` | — | Enter test mode, pause FSM |
-| `TEST:EXIT` | — | Exit test mode, home all doors |
-| `TEST:SWITCHES` | `RESP:{...}` | Snapshot of all 6 switch states |
-| `TEST:DISTANCE` | `RESP:{...}` | HC-SR04 reading |
-| `TEST:SERVO:<door>:<action>` | `RESP:{...}` | Jog a servo |
-| `TEST:LCD:<preset>` | `RESP:{...}` | Test display |
-| `TEST:MP3:<track>:<vol>` | `RESP:{...}` | Test audio |
-| `TEST:STOP` | `RESP:{...}` | Emergency stop |
-
----
-
-## 🔄 Operating Modes
-
-The system operates in one of two **mutually exclusive** modes:
-
-### Normal Basket Mode (Default)
-- HC-SR04 auto-triggers the sorting sequence
-- Communication is **forward-only** (WROOM → CAM → Server → CAM → WROOM)
-- No polling or reverse queries over UART
-
-### Test & Diagnostic Mode
-- Entered via Web UI or API (`POST /api/test/mode/enter`)
-- HC-SR04 auto-trigger is disabled
-- UART bus becomes **bidirectional request/response**
-- Developer can manually test each subsystem
-- Exiting runs a homing routine to safely close all doors
-
----
-
-## 📚 API Reference
-
-### Core Endpoints
-
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/scan` | Upload JPEG frame → YOLOv8 inference → returns `{class, confidence}` |
-| `GET` | `/health` | Server health check |
-
-### Fleet Management
-
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/api/baskets` | List all registered baskets |
-| `GET` | `/api/baskets/{id}` | Get basket details |
-| `GET` | `/api/baskets/summary` | Fleet-wide statistics |
-
-### Hardware Diagnostics
-
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/api/test/mode/enter` | Enter test mode |
-| `POST` | `/api/test/mode/exit` | Exit test mode (triggers homing) |
-| `POST` | `/api/test/run/{test}` | Run a specific diagnostic test |
-
-### Web Dashboard
-
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/` or `/dashboard` | Fleet management dashboard |
-| `GET` | `/test` | Hardware diagnostics workbench |
-
----
-
-## 📖 Documentation
-
-Comprehensive technical documentation is organized in two directories:
-
-| Directory | Purpose |
-|---|---|
-| [`AGENTS/`](AGENTS/) | AI agent operational handbook — architecture, workflows, system references |
-| [`DOC/`](DOC/) | Development docs — refactoring plans, modification logs, test procedures |
-
-### Key Documents
-
-- [`AGENTS/1-ARCHITECTURE/OVERVIEW.md`](AGENTS/1-ARCHITECTURE/OVERVIEW.md) — System philosophy & controller segregation
-- [`AGENTS/2-WORKFLOWS/NORMAL_BASKET_CYCLE.md`](AGENTS/2-WORKFLOWS/NORMAL_BASKET_CYCLE.md) — Step-by-step sorting sequence
-- [`AGENTS/2-WORKFLOWS/TEST_DIAGNOSTIC_MODE.md`](AGENTS/2-WORKFLOWS/TEST_DIAGNOSTIC_MODE.md) — Diagnostic protocol & safety
-- [`DOC/1-architecture_and_workflow.md`](DOC/1-architecture_and_workflow.md) — Full architecture deep dive
-
----
-
-## 🔍 Troubleshooting
-
-<details>
-<summary><b>Server: "React build not found"</b></summary>
-
-Build the web UI first:
-```bash
-cd ServerV3/web && npm install && npm run build
+```json
+{ "class_id": 0, "class": "can", "confidence": 0.95 }
 ```
-</details>
 
-<details>
-<summary><b>ESP32-CAM won't flash</b></summary>
+| `class_id` | Class |
+|:----------:|-------|
+| `0` | `can` |
+| `1` | `glass` |
+| `2` | `bottle` |
+| `-1` | `other` |
 
-1. Connect **GPIO 0 → GND** (flash mode)
-2. Connect FTDI adapter: VCC=5V, GND, TX→U0R, RX→U0T
-3. Press the **RST** button on the ESP32-CAM
-4. Run `.\manage.ps1 -Action flash-cam -Port COMx`
-5. After flashing, **disconnect GPIO 0 from GND** and press RST again
-</details>
+### Fleet Management (`/api/baskets/*`)
 
-<details>
-<summary><b>UART communication not working</b></summary>
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/baskets/sync` | Device push sync (`X-Device-Key` required, 8 KB body limit, rate-limited) |
+| `GET` | `/api/baskets` | List all baskets with fill %, online flag, and summary |
+| `GET` | `/api/baskets/{id}` | Single basket detail |
+| `GET` | `/api/baskets/{id}/history?range=24h\|7d\|30d` | Time-bucketed counts for charts |
+| `GET` | `/api/baskets/{id}/events?limit=50` | Recent event audit log |
+| `PATCH` | `/api/baskets/{id}` | Update name / location metadata |
+| `POST` | `/api/baskets/{id}/commands/reset-counts` | Queue a reset-counts command |
+| `POST` | `/api/baskets/{id}/empty` | Mark basket emptied (zero counts now) |
+| `DELETE` | `/api/baskets/{id}` | Remove a basket and its events |
 
-- Verify **common GND** between WROOM and CAM
-- Check wiring: WROOM GPIO 16 (RX2) ↔ CAM GPIO 1 (TX), WROOM GPIO 17 (TX2) ↔ CAM GPIO 3 (RX)
-- Ensure no `Serial.print()` in CAM production code
-- Verify baud rate is **115200** on both sides
-</details>
+### Fleet Auth (`/api/fleet/auth/*`)
 
-<details>
-<summary><b>YOLO model not loading</b></summary>
+`GET /status` · `POST /login` · `POST /logout` — active when `DASH_PASSWORD` is set.
 
-- Place `best.pt` at `ServerV3/Ai/Model/best.pt`
-- Verify CUDA is available: `python -c "import torch; print(torch.cuda.is_available())"`
-- CPU fallback works but is slower — set `MOCK=1` for testing without a model
-</details>
+### Hardware Diagnostics (`/api/test/*`)
 
-<details>
-<summary><b>Servo doors not responding</b></summary>
-
-- Verify 5V external power supply is connected to servos
-- Check 3.3V → 5V level shifter on PWM lines
-- Use Test Mode (`/test`) to jog individual servos
-- Confirm limit switches are wired Active LOW with internal pull-ups
-</details>
+`GET /devices` · `POST /mode/{enter|exit}` · `POST /stop` · `GET /switches` · `POST /run/{test_id}` · `POST /run-all` · `GET /camera/frame` · `GET /report` · `DELETE /report` · Markdown/JSON report downloads.
 
 ---
 
-## 🤝 Contributing
+## Fleet Sync Protocol
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Devices push compressed snapshots via `POST /api/baskets/sync`. The server applies an **idempotent** decision table keyed on `(boot_id, seq)`:
 
-### Code Guidelines
+| Condition | Outcome | Effect |
+|-----------|---------|--------|
+| New basket & auto-register on | `applied` | Register + insert counters |
+| Same `boot_id`, equal `seq` | `duplicate` | Refresh heartbeat only |
+| Same `boot_id`, `seq` < last | `stale` | Ignore data |
+| Same `boot_id`, `seq` > last | `applied` | Compute counter deltas → events |
+| Any counter decreased | `counter_reset` | Emit a `reset` event |
+| Different `boot_id` | `reboot` | New boot event + delta reconciliation |
 
-- **WROOM firmware**: No blocking calls (`delay()`, `pulseIn()`) in the main loop
-- **CAM firmware**: Zero `Serial.print()` in production — UART0 is the WROOM link
-- **Server**: Follow FastAPI best practices, type hints required
-- **Web UI**: TypeScript strict mode, responsive design, RTL support
-
----
-
-## 📄 License
-
-This project is part of a graduation project. See [LICENSE](LICENSE) for details.
+Commands are delivered **at-least-once** (pending → delivered → acked), with a TTL for expiration and idempotent ACK handling.
 
 ---
 
-<div align="center">
+## Configuration (Environment Variables)
 
-**Built with ❤️ using ESP32, YOLOv8, FastAPI, and React**
+| Variable | Default | Scope |
+|----------|---------|-------|
+| `MOCK` | `0` | Core — skip model, return cycling mock predictions |
+| `TEST_SIM` | `1` | Test system — offline simulator (no hardware) |
+| `TEST_WROOM_HOST` / `TEST_CAM_HOST` | mDNS names | Test system — device targets |
+| `TEST_TOKEN` | `smartcart-test-token-change-me` | Test API shared token |
+| `DEVICE_KEY` | `smartcart-fleet-device-key` | Fleet device authentication |
+| `DASH_PASSWORD` | *(empty → public)* | Fleet dashboard login |
+| `FLEET_SECRET_KEY` | dev default | Session cookie signing |
+| `AUTO_REGISTER` / `MAX_BASKETS` | `1` / `50` | Fleet registration & quota |
+| `RATE_LIMIT_SYNC` | `30` | Sync requests / min (per IP & per basket) |
+| `COMMAND_TTL_S` | `86400` | Command time-to-live |
+| `FLEET_RETENTION_DAYS` | `90` | Event retention window |
 
-صنعاء · جامعة صنعاء
+---
 
-</div>
+## Security Notes
+
+- **Device authentication** — `/api/baskets/sync` requires `X-Device-Key`, compared in constant time (`hmac.compare_digest`), with brute-force rate limiting.
+- **Dashboard protection** — set `DASH_PASSWORD` to require an HMAC-signed session cookie (7-day validity, `httponly`, `samesite=lax`).
+- **Rate limiting** — login (5/min), device auth failures (10/min), and sync (per IP + per basket).
+- **Secrets hygiene** — `secrets.h`, `*.env`, model weights (`*.pt`), and databases are excluded via `.gitignore`.
+- **Input validation** — strict Pydantic models (`extra="forbid"`), basket-id regex `^SC-[0-9A-F]{6}$`, and an 8 KB body cap.
+
+---
+
+## Design Principles
+
+1. **Never mix UART protocols** — normal mode is forward-only; `TEST:*` traffic is reserved for test mode.
+2. **No blocking in the main loop** — no `pulseIn()` or long `delay()`; the HC-SR04 uses a hardware interrupt on GPIO 15 with watchdog guards.
+3. **CAM UART silence** — no debug prints on UART0 in CAM production code.
+4. **Scan display minimum duration** — retain the LCD "Scanning..." message and audio for **≥ 700 ms** for user perception.
+5. **Document preservation** — keep existing hardware mappings and comments intact.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely Cause | Resolution |
+|---------|--------------|------------|
+| CAM never sees the WROOM | Mismatched UART pins / baud | Verify `GPIO 16/17` ↔ CAM `GPIO 1/3` and 115200 baud |
+| `ERROR:SERVER_TIMEOUT` from CAM | Server unreachable | Check `SERVER_URL`, PC LAN IP, firewall, and that port 8000 is listening |
+| Items rejected constantly | Low model confidence | Verify `best.pt` is loaded and the confidence threshold is appropriate |
+| Dashboard empty after sync | Device key mismatch | Ensure firmware `DEVICE_KEY` matches the server's `DEVICE_KEY` |
+| Servo never stops | Limit switch not triggering | Inspect the matching Open/Close switch wiring and COM port mapping |
+| No network at all | CAM stuck in setup mode | Confirm 2.4 GHz Wi-Fi credentials; ESP32-CAM does not support 5 GHz |
+
+---
+
+## Contributing
+
+1. Branch from `main`.
+2. Keep firmware changes non-blocking and free of UART debug output.
+3. Rebuild the web bundle (`manage.ps1 build-web`) when touching the dashboard.
+4. Describe hardware-dependent changes and any pin remaps in your pull request.
+
+---
+
+## License
+
+This project is provided for academic and demonstration purposes. Add a license file if you intend to distribute it.
