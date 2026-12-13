@@ -27,10 +27,10 @@ namespace UARTLink
         }
 
         if (strcmp(line, UART_MSG_PROCESS) == 0)       return IncomingEvent::PROCESS;
-        if (strcmp(line, UART_MSG_RESULT_CAN) == 0)    return IncomingEvent::RESULT_CAN;
-        if (strcmp(line, UART_MSG_RESULT_GLASS) == 0)  return IncomingEvent::RESULT_GLASS;
-        if (strcmp(line, UART_MSG_RESULT_BOTTLE) == 0) return IncomingEvent::RESULT_BOTTLE;
-        if (strcmp(line, UART_MSG_RESULT_REJECT) == 0) return IncomingEvent::RESULT_REJECT;
+        if (strcmp(line, UART_MSG_RESULT_DOOR1) == 0)   return IncomingEvent::RESULT_DOOR1;
+        if (strcmp(line, UART_MSG_RESULT_DOOR2) == 0)   return IncomingEvent::RESULT_DOOR2;
+        if (strcmp(line, UART_MSG_RESULT_DOOR3) == 0)   return IncomingEvent::RESULT_DOOR3;
+        if (strcmp(line, UART_MSG_RESULT_REJECT) == 0)  return IncomingEvent::RESULT_REJECT;
         if (strcmp(line, UART_MSG_PING) == 0)          return IncomingEvent::PING;
         if (strcmp(line, UART_MSG_PONG) == 0)          return IncomingEvent::PONG;
 
@@ -73,22 +73,22 @@ namespace UARTLink
     void sendMicrobus(const char* eventType, const char* stateStr, float distCm)
     {
         Switches::update();
-        const bool co = Switches::isPressed(SwitchId::SERVO_CAN_OPEN);
-        const bool cc = Switches::isPressed(SwitchId::SERVO_CAN_CLOSE);
-        const bool go = Switches::isPressed(SwitchId::SERVO_GLASS_OPEN);
-        const bool gc = Switches::isPressed(SwitchId::SERVO_GLASS_CLOSE);
-        const bool bo = Switches::isPressed(SwitchId::SERVO_BOTTLE_OPEN);
-        const bool bc = Switches::isPressed(SwitchId::SERVO_BOTTLE_CLOSE);
+        const bool d1o = Switches::isPressed(SwitchId::SERVO_DOOR1_OPEN);
+        const bool d1c = Switches::isPressed(SwitchId::SERVO_DOOR1_CLOSE);
+        const bool d2o = Switches::isPressed(SwitchId::SERVO_DOOR2_OPEN);
+        const bool d2c = Switches::isPressed(SwitchId::SERVO_DOOR2_CLOSE);
+        const bool d3o = Switches::isPressed(SwitchId::SERVO_DOOR3_OPEN);
+        const bool d3c = Switches::isPressed(SwitchId::SERVO_DOOR3_CLOSE);
 
         char payload[256];
         snprintf(payload, sizeof(payload),
-            "EVENT:%s:{\"st\":\"%s\",\"dist\":%.1f,\"sw\":{\"co\":%d,\"cc\":%d,\"go\":%d,\"gc\":%d,\"bo\":%d,\"bc\":%d}}",
+            "EVENT:%s:{\"st\":\"%s\",\"dist\":%.1f,\"sw\":{\"d1o\":%d,\"d1c\":%d,\"d2o\":%d,\"d2c\":%d,\"d3o\":%d,\"d3c\":%d}}",
             eventType ? eventType : "INFO",
             stateStr ? stateStr : "IDLE",
             distCm,
-            co ? 1 : 0, cc ? 1 : 0,
-            go ? 1 : 0, gc ? 1 : 0,
-            bo ? 1 : 0, bc ? 1 : 0
+            d1o ? 1 : 0, d1c ? 1 : 0,
+            d2o ? 1 : 0, d2c ? 1 : 0,
+            d3o ? 1 : 0, d3c ? 1 : 0
         );
 
         CamSerial.print(payload);

@@ -52,13 +52,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
+      // Force Western digits (0-9) with numberingSystem:'latn'.
+      // ar-EG locale without this override renders Arabic-Indic numerals (٠١٢...).
       setLiveDate(
-        now.toLocaleDateString("ar-EG", {
-          weekday: "long",
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-        })
+        new Intl.DateTimeFormat('ar', {
+          numberingSystem: 'latn',
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }).format(now)
       );
     };
     updateTime();
@@ -71,6 +74,9 @@ export const App: React.FC = () => {
       const res = await fetch("/api/baskets");
       if (res.ok) {
         const data = await res.json();
+        // #region debug-point D:fleet-response
+        fetch("http://127.0.0.1:7777/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: "class-config-not-saved", runId: "pre-fix", hypothesisId: "D", location: "App.fetchFleet", msg: "[DEBUG] Fleet response received", data: { basketMappings: (data.baskets || []).map((basket: Basket) => ({ id: basket.id, doorMapping: basket.door_mapping ?? null })) }, ts: Date.now() }) }).catch(() => {});
+        // #endregion
         setBaskets(data.baskets || []);
         setSummary(data.summary || null);
         setIsServerDown(false);
@@ -124,11 +130,22 @@ export const App: React.FC = () => {
     }
   }, [selectedId, fetchBasketActivity]);
 
-  const handleMarkEmptied = async (basketId: string) => {
+  const handleMarkEmptied = async (basketId: string, binType?: "door1" | "door2" | "door3" | string) => {
     if (!basketId) return;
-    if (!window.confirm("هل أنت متأكد من تصفير سعات الامتلاء لهذه السلة؟")) return;
+    const binLabels: Record<string, string> = {
+      door1: "الباب الأول (Door 1)",
+      door2: "الباب الثاني (Door 2)",
+      door3: "الباب الثالث (Door 3)",
+    };
+    const confirmMsg = binType
+      ? `هل أنت متأكد من تفريغ حاوية ${binLabels[binType] || binType} فقط؟`
+      : "هل أنت متأكد من تصفير جميع حاويات هذه السلة؟";
+    if (!window.confirm(confirmMsg)) return;
     try {
-      const res = await fetch(`/api/baskets/${basketId}/empty`, { method: "POST" });
+      const url = binType
+        ? `/api/baskets/${basketId}/empty?bin_type=${binType}`
+        : `/api/baskets/${basketId}/empty`;
+      const res = await fetch(url, { method: "POST" });
       if (res.ok) {
         fetchFleet();
         fetchBasketActivity(basketId);
@@ -178,11 +195,24 @@ export const App: React.FC = () => {
                   setFilter={setFilter}
                   sortKey={sortKey}
                   setSortKey={setSortKey}
+                  onRefresh={fetchFleet}
                 />
 
                 <BasketDetail
                   basket={selectedBasket}
                   onMarkEmptied={handleMarkEmptied}
+                  onRefresh={fetchFleet}
+                  onDeleted={(deletedId) => {
+                    fetchFleet();
+                    if (selectedId === deletedId) {
+                      const remaining = baskets.filter((b) => b.id !== deletedId);
+                      setSelectedId(remaining.length > 0 ? remaining[0].id : null);
+                    }
+                  }}
+                  onRenamed={(newId) => {
+                    fetchFleet();
+                    setSelectedId(newId);
+                  }}
                 />
               </div>
             </section>

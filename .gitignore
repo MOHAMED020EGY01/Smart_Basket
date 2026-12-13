@@ -120,13 +120,15 @@ Testing/**/libdeps/
 *.BASE.*
 *.LOCAL.*
 *.REMOTE.*
+
+# ── Package manager lock files (optional — uncomment if you don't want them) ─
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
 # ── Doc ────────────────────────────────────────────────────────────────────────────
 DOC/
 AGENTS/
 AGENTS.md
 pio.txt
 command mange.txt
-# ── Package manager lock files (optional — uncomment if you don't want them) ─
-# package-lock.json
-# yarn.lock
-# pnpm-lock.yaml
+debug-class-config-not-saved.md

@@ -41,6 +41,7 @@ namespace UARTLink
                 if (strncmp(rest, UART_MSG_CAPTURE, typeLen) == 0 && typeLen == strlen(UART_MSG_CAPTURE)) return IncomingEvent::CAPTURE;
                 if (strncmp(rest, UART_MSG_BUSY, typeLen) == 0 && typeLen == strlen(UART_MSG_BUSY))       return IncomingEvent::BUSY;
                 if (strncmp(rest, UART_MSG_READY, typeLen) == 0 && typeLen == strlen(UART_MSG_READY))     return IncomingEvent::READY;
+                if (strncmp(rest, "ERROR", typeLen) == 0 && typeLen == 5)                                  return IncomingEvent::ERROR;
             }
         }
 
@@ -140,5 +141,32 @@ namespace UARTLink
             delay(5);
         }
         return ""; // Timed out
+    }
+
+    bool pingWroom(uint32_t timeoutMs)
+    {
+        while (Serial.available() > 0) Serial.read();
+        sendPing();
+        const uint32_t t0 = millis();
+        String line = "";
+        while (millis() - t0 < timeoutMs)
+        {
+            while (Serial.available() > 0)
+            {
+                const char c = static_cast<char>(Serial.read());
+                if (c == '\r') continue;
+                if (c == '\n')
+                {
+                    if (line.equals(UART_MSG_PONG)) return true;
+                    line = "";
+                }
+                else if (line.length() < 32)
+                {
+                    line += c;
+                }
+            }
+            delay(5);
+        }
+        return false;
     }
 }

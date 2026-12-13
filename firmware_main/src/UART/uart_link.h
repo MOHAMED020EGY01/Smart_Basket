@@ -14,9 +14,9 @@ namespace UARTLink
     {
         NONE = 0,
         PROCESS,
-        RESULT_CAN,
-        RESULT_GLASS,
-        RESULT_BOTTLE,
+        RESULT_DOOR1,
+        RESULT_DOOR2,
+        RESULT_DOOR3,
         RESULT_REJECT,
         ERROR_WIFI,
         ERROR_CAM_FAIL,

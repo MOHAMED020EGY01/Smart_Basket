@@ -54,9 +54,9 @@ async def run_all_fleet_tests():
             "boot_count": 1,
             "rssi": -65,
             "ip": "192.168.1.50",
-            "counts": {"can": 2, "glass": 1, "plastic": 3, "reject": 0, "error": 0},
-            "capacity": {"can": 5, "glass": 5, "plastic": 5},
-            "last_item": {"class": "plastic", "age_s": 10},
+            "counts": {"door1": 2, "door2": 1, "door3": 3, "reject": 0, "error": 0},
+            "capacity": {"door1": 5, "door2": 5, "door3": 5},
+            "last_item": {"class": "door3", "age_s": 10},
             "acked_commands": [],
         }
 
@@ -122,29 +122,29 @@ async def run_all_fleet_tests():
 
         r = await client.get("/api/baskets/SC-A1B2C3/events", cookies=cookies)
         events = r.json()["events"]
-        can_events = [e for e in events if e["kind"] == "item_can"]
+        door1_events = [e for e in events if e["kind"] == "item_door1"]
         # Only initial baseline event exists
-        assert len(can_events) == 1
+        assert len(door1_events) == 1
         print("[PASS] H1. Duplicate sync (same boot_id + seq) ignored; events not duplicated")
 
         # ── Hardening Test 2: Stale / Out-of-order seq ─────────────────────────
         # First increment seq to 3
         sync_seq3 = dict(dummy_sync)
         sync_seq3["seq"] = 3
-        sync_seq3["counts"] = {"can": 3, "glass": 1, "plastic": 3, "reject": 0, "error": 0}
+        sync_seq3["counts"] = {"door1": 3, "door2": 1, "door3": 3, "reject": 0, "error": 0}
         r = await client.post("/api/baskets/sync", json=sync_seq3, headers={"X-Device-Key": "test-device-key-123"})
         assert r.status_code == 200
 
         # Now send stale packet with seq 2 and lower count
         sync_stale = dict(dummy_sync)
         sync_stale["seq"] = 2
-        sync_stale["counts"] = {"can": 0, "glass": 0, "plastic": 0, "reject": 0, "error": 0}
+        sync_stale["counts"] = {"door1": 0, "door2": 0, "door3": 0, "reject": 0, "error": 0}
         r = await client.post("/api/baskets/sync", json=sync_stale, headers={"X-Device-Key": "test-device-key-123"})
         assert r.status_code == 200
 
         # Verify baseline was NOT modified to 0 and no reset event was logged
         r = await client.get("/api/baskets/SC-A1B2C3", cookies=cookies)
-        assert r.json()["count_can"] == 3
+        assert r.json()["count_door1"] == 3
         r = await client.get("/api/baskets/SC-A1B2C3/events", cookies=cookies)
         kinds = [e["kind"] for e in r.json()["events"]]
         assert "reset" not in kinds
@@ -169,12 +169,12 @@ async def run_all_fleet_tests():
         sync_reboot_lower["boot_id"] = "C3D4E5F6"
         sync_reboot_lower["seq"] = 1
         sync_reboot_lower["boot_count"] = 3
-        sync_reboot_lower["counts"] = {"can": 1, "glass": 0, "plastic": 0, "reject": 0, "error": 0}
+        sync_reboot_lower["counts"] = {"door1": 1, "door2": 0, "door3": 0, "reject": 0, "error": 0}
         r = await client.post("/api/baskets/sync", json=sync_reboot_lower, headers={"X-Device-Key": "test-device-key-123"})
         assert r.status_code == 200
 
         r = await client.get("/api/baskets/SC-A1B2C3", cookies=cookies)
-        assert r.json()["count_can"] == 1
+        assert r.json()["count_door1"] == 1
         r = await client.get("/api/baskets/SC-A1B2C3/events", cookies=cookies)
         kinds = [e["kind"] for e in r.json()["events"]]
         assert "reset" in kinds
@@ -184,12 +184,12 @@ async def run_all_fleet_tests():
         # Genuine counter reset while running (after emptying bin)
         sync_reset_run = dict(sync_reboot_lower)
         sync_reset_run["seq"] = 2
-        sync_reset_run["counts"] = {"can": 0, "glass": 0, "plastic": 0, "reject": 0, "error": 0}
+        sync_reset_run["counts"] = {"door1": 0, "door2": 0, "door3": 0, "reject": 0, "error": 0}
         r = await client.post("/api/baskets/sync", json=sync_reset_run, headers={"X-Device-Key": "test-device-key-123"})
         assert r.status_code == 200
 
         r = await client.get("/api/baskets/SC-A1B2C3", cookies=cookies)
-        assert r.json()["count_can"] == 0
+        assert r.json()["count_door1"] == 0
         print("[PASS] H5. Same boot_id, higher seq with lower counter logged counter_reset")
 
         # ── Hardening Test 6: Unknown & Duplicate ACKs ────────────────────────
@@ -204,7 +204,7 @@ async def run_all_fleet_tests():
         # ── Hardening Test 7: Expired commands never delivered ────────────────
         r = await client.post(
             "/api/baskets/SC-A1B2C3/commands/reset-counts",
-            json={"classes": ["can"]},
+            json={"classes": ["door1"]},
             cookies=cookies,
         )
         expired_cmd_id = r.json()["command_id"]
@@ -227,7 +227,7 @@ async def run_all_fleet_tests():
         # ── Hardening Test 8: Re-delivery of unacked command ───────────────────
         r = await client.post(
             "/api/baskets/SC-A1B2C3/commands/reset-counts",
-            json={"classes": ["plastic"]},
+            json={"classes": ["door3"]},
             cookies=cookies,
         )
         valid_cmd_id = r.json()["command_id"]
@@ -263,12 +263,12 @@ async def run_all_fleet_tests():
         assert r.status_code == 413, f"Expected 413, got {r.status_code}"
         print("[PASS] H9a. Oversized request body (> 8 KB) -> 413 Request Entity Too Large")
 
-        # 9b. Missing boot_id or seq -> 422
+        # 9b. Missing seq (required field without default) -> 422
         missing_f = dict(sync_ack_test)
-        del missing_f["boot_id"]
+        del missing_f["seq"]
         r = await client.post("/api/baskets/sync", json=missing_f, headers={"X-Device-Key": "test-device-key-123"})
         assert r.status_code == 422
-        print("[PASS] H9b. Missing boot_id -> 422 Unprocessable Entity")
+        print("[PASS] H9b. Missing required seq -> 422 Unprocessable Entity")
 
         # 9c. Extra unknown field -> 422
         extra_f = dict(sync_ack_test)
@@ -326,8 +326,8 @@ async def run_all_fleet_tests():
                 "boot_count": 1,
                 "rssi": -60,
                 "ip": "192.168.1.10",
-                "counts": {"can": 1, "glass": 1, "plastic": 1, "reject": 0, "error": 0},
-                "capacity": {"can": 5, "glass": 5, "plastic": 5},
+                "counts": {"door1": 1, "door2": 1, "door3": 1, "reject": 0, "error": 0},
+                "capacity": {"door1": 5, "door2": 5, "door3": 5},
                 "acked_commands": [],
             }
             # Use raw sync logic directly

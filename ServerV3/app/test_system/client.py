@@ -1,4 +1,4 @@
-"""Client proxy for interacting with ESP32-WROOM and ESP32-CAM devices or SIMULATOR."""
+"""Client proxy for interacting with ESP32-WROOM and ESP32-CAM hardware devices."""
 from __future__ import annotations
 
 import logging
@@ -8,7 +8,6 @@ from typing import Any
 import httpx
 
 from app.test_system.config import test_settings
-from app.test_system.simulator import SIMULATOR
 
 logger = logging.getLogger("TEST_CLIENT")
 
@@ -64,87 +63,20 @@ class DeviceClient:
         }
 
     # --------------------------------------------------------------------------
-    # WROOM Calls
+    # WROOM Calls (Routed through ESP32-CAM Gateway via UART Proxy)
     # --------------------------------------------------------------------------
-    # Architecture note:
-    # The ESP32-WROOM has NO HTTP server. It communicates exclusively via UART
-    # with the ESP32-CAM, which is the single network gateway.
-    # WROOM-specific tests (switches, i2c, lcd, mp3, servo) are NOT proxied by
-    # the CAM firmware yet — they are only available via the SIMULATOR.
-    # The only real WROOM test reachable via the CAM is /test/uart/ping (which
-    # confirms CAM HTTP reachability, not WROOM directly).
-    # --------------------------------------------------------------------------
-
     async def wroom_get(self, path: str) -> dict[str, Any]:
-        if test_settings.SIM:
-            if path == "/test/status":
-                return await SIMULATOR.wroom_status()
-            elif path == "/test/switches":
-                return await SIMULATOR.wroom_switches()
-            elif path == "/test/i2c":
-                return await SIMULATOR.wroom_i2c()
-            return {"ok": False, "test": path, "message": "Unknown simulator path", "details": {}, "duration_ms": 0}
-
-        # Real hardware: Routed through ESP32-CAM Gateway via UART Proxy
         cam_target_path = "/test/wroom/status" if path == "/test/status" else path
         return await self.cam_get(cam_target_path)
 
     async def wroom_post(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        payload = payload or {}
-        if test_settings.SIM:
-            if path == "/test/enter":
-                return await SIMULATOR.wroom_enter()
-            elif path == "/test/exit":
-                return await SIMULATOR.wroom_exit()
-            elif path == "/test/stop":
-                return await SIMULATOR.wroom_stop()
-            elif path == "/test/servo":
-                code, data = await SIMULATOR.wroom_servo(
-                    door=payload.get("door", "can"),
-                    action=payload.get("action", "open"),
-                    max_ms=payload.get("max_ms", 5000),
-                    force=payload.get("force", False),
-                )
-                return data
-            elif path == "/test/servo/jog":
-                code, data = await SIMULATOR.wroom_servo_jog(
-                    door=payload.get("door", "can"),
-                    direction=payload.get("direction", "open"),
-                    ms=payload.get("ms", 300),
-                )
-                return data
-            elif path == "/test/lcd":
-                return await SIMULATOR.wroom_lcd(
-                    line1=payload.get("line1"),
-                    line2=payload.get("line2"),
-                    preset=payload.get("preset"),
-                    backlight=payload.get("backlight"),
-                )
-            elif path == "/test/mp3":
-                return await SIMULATOR.wroom_mp3(
-                    track=payload.get("track"),
-                    volume=payload.get("volume"),
-                    stop=payload.get("stop", False),
-                )
-            elif path == "/test/uart/ping":
-                return await SIMULATOR.wroom_uart_ping()
-            return {"ok": False, "test": path, "message": "Unknown simulator path", "details": {}, "duration_ms": 0}
-
-        # Real hardware: Routed through ESP32-CAM Gateway via UART Proxy
-        return await self.cam_post(path, payload)
+        return await self.cam_post(path, payload or {})
 
     # --------------------------------------------------------------------------
     # CAM Calls
     # --------------------------------------------------------------------------
     async def cam_get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         params = params or {}
-        if test_settings.SIM:
-            if path == "/test/status":
-                return await SIMULATOR.cam_status()
-            elif path == "/test/distance":
-                return await SIMULATOR.cam_distance(samples=int(params.get("samples", 5)))
-            return {"ok": False, "test": path, "message": "Unknown simulator path", "details": {}, "duration_ms": 0}
-
         target_hosts = self.get_cam_targets()
 
         t0 = time.perf_counter()
@@ -163,7 +95,6 @@ class DeviceClient:
                 last_exc = exc
 
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
-        # CAM is unreachable — return honest error for all paths (no silent SIM fallback)
         return {
             "ok": False,
             "test": path.replace("/test/", ""),
@@ -173,9 +104,6 @@ class DeviceClient:
         }
 
     async def cam_capture_raw(self) -> tuple[bytes, dict[str, str]]:
-        if test_settings.SIM:
-            return await SIMULATOR.cam_capture_jpeg()
-
         target_hosts = self.get_cam_targets()
         last_error = None
         for host in target_hosts:
@@ -190,31 +118,10 @@ class DeviceClient:
                 except Exception as exc:
                     last_error = exc
 
-        # Single-Gateway Workflow: If CAM is in production mode (streaming directly to /scan)
-        # or webserver is busy, return simulated diagnostic frame rather than failing with 502
-        try:
-            return await SIMULATOR.cam_capture_jpeg()
-        except Exception:
-            pass
-
         raise RuntimeError(f"HTTP request to CAM failed: {last_error}")
 
     async def cam_post(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         payload = payload or {}
-        if test_settings.SIM:
-            if path == "/test/enter":
-                return await SIMULATOR.cam_enter()
-            elif path == "/test/exit":
-                return await SIMULATOR.cam_exit()
-            elif path == "/test/stop":
-                return await SIMULATOR.cam_stop()
-            elif path == "/test/server":
-                return await SIMULATOR.cam_server_test(scan=payload.get("scan", False))
-            elif path == "/test/uart/ping":
-                return await SIMULATOR.cam_uart_ping()
-            return {"ok": False, "test": path, "message": "Unknown simulator path", "details": {}, "duration_ms": 0}
-
-        # Real hardware mode: try primary host then direct IP fallback (same as cam_get)
         target_hosts = self.get_cam_targets()
 
         t0 = time.perf_counter()
@@ -237,7 +144,6 @@ class DeviceClient:
 
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         logger.warning(f"[CAM] POST {path} failed on all hosts: {last_exc}")
-        # CAM is unreachable — return honest error (no silent SIM fallback)
         return {
             "ok": False,
             "test": path.replace("/test/", ""),

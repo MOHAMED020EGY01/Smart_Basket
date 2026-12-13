@@ -54,7 +54,7 @@ class ResultStore:
         lines = [
             "# Smart Cart — Hardware Test Report",
             f"**Generated:** {date_str}  ",
-            f"**Server Mode:** {'SIMULATOR (TEST_SIM=1)' if test_settings.SIM else 'REAL HARDWARE'}  ",
+            "**Server Mode:** REAL HARDWARE  ",
             "",
             "## 1. Test Results Summary",
             "",

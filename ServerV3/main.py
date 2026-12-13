@@ -5,6 +5,7 @@ and isolated hardware diagnostics (/test, /api/test/*).
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -17,8 +18,13 @@ from app.core.config import core_settings
 from app.core.model import load_model
 from app.core.routes import router as core_router
 from app.fleet.config import fleet_settings
-from app.fleet.db import init_db as init_fleet_db
-from app.fleet.router import auth_router as fleet_auth_router, router as fleet_router
+from app.fleet.db import init_db as init_fleet_db, prune_old_events
+from app.fleet.router import (
+    auth_router as fleet_auth_router,
+    bins_router,
+    models_router,
+    router as fleet_router,
+)
 from app.test_system.config import test_settings
 from app.test_system.router import router as test_router
 
@@ -39,21 +45,29 @@ async def lifespan(app: FastAPI):
     init_fleet_db()
     logger.info(f"[INIT] Smart Cart Server ready on http://{core_settings.HOST}:{core_settings.PORT}")
 
-    # ── Mode Banner (always printed) ──────────────────────────────────────────
-    if test_settings.SIM:
-        logger.info("=" * 60)
-        logger.info("[MODE] *** SIMULATOR MODE (no real hardware) ***")
-        logger.info("[MODE] Set TEST_SIM=0 and supply real ESP32 IPs to use hardware.")
-        logger.info("=" * 60)
-    else:
-        logger.info("=" * 60)
-        logger.info("[MODE] *** REAL HARDWARE MODE ***")
-        logger.info(f"[MODE]   WROOM host : {test_settings.WROOM_HOST}")
-        logger.info(f"[MODE]   CAM host   : {test_settings.CAM_HOST}")
-        logger.info("[MODE] Override via env: TEST_WROOM_HOST=<IP>  TEST_CAM_HOST=<IP>")
-        logger.info("=" * 60)
+    # Start periodic event pruner (runs every 6 hours in background)
+    async def _periodic_pruner():
+        while True:
+            await asyncio.sleep(6 * 3600)
+            try:
+                prune_old_events()
+                logger.info("[PRUNE] Periodic event pruning completed.")
+            except Exception as prune_err:
+                logger.warning(f"[PRUNE] Pruner error: {prune_err}")
+
+    pruner_task = asyncio.create_task(_periodic_pruner())
+    logger.info("[INIT] Periodic event pruner started (interval: 6h)")
+
+    # ── Hardware Banner (always printed) ──────────────────────────────────────
+    logger.info("=" * 60)
+    logger.info("[MODE] *** HARDWARE DIAGNOSTIC MODE ***")
+    logger.info(f"[MODE]   WROOM host : {test_settings.WROOM_HOST}")
+    logger.info(f"[MODE]   CAM host   : {test_settings.CAM_HOST}")
+    logger.info("[MODE] Override via env: TEST_WROOM_HOST=<IP>  TEST_CAM_HOST=<IP>")
+    logger.info("=" * 60)
 
     yield
+    pruner_task.cancel()
     logger.info("[SHUTDOWN] Smart Cart Server shutting down.")
 
 
@@ -70,9 +84,11 @@ app.include_router(core_router)
 # 2. Mount Hardware Test System Routes (/api/test/*)
 app.include_router(test_router)
 
-# 3. Mount Fleet Management Routes (/api/baskets/*, /api/fleet/auth/*)
+# 3. Mount Fleet Management Routes (/api/baskets/*, /api/bins/*, /api/fleet/auth/*, /api/models)
 app.include_router(fleet_router)
+app.include_router(bins_router)
 app.include_router(fleet_auth_router)
+app.include_router(models_router)
 
 # 4. Mount React Build Assets & Public Files
 react_dist_dir = core_settings.BASE_DIR / "web" / "dist"

@@ -30,15 +30,11 @@ class CoreSettings(BaseSettings):
     # Internal prediction sensitivity
     INTERNAL_CONF: float = 0.7
 
-    # Hardware target classes expected by Smart Cart
-    TARGET_CLASSES: set[str] = {"can", "glass", "bottle"}
+    # Dynamic classification: accepts any classes from the active model
+    TARGET_CLASSES: set[str] = set()
 
-    # Class mapping dict: Maps model output class labels to hardware classes
-    CLASS_MAPPING: dict[str, str] = {
-        "can": "can",
-        "glass": "glass",
-        "bottle": "bottle",
-    }
+    # Optional class alias mapping
+    CLASS_MAPPING: dict[str, str] = {}
 
     model_config = SettingsConfigDict(
         env_prefix="APP_",

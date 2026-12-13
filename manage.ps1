@@ -119,7 +119,7 @@ function Show-Help {
 
     Write-Host "🚀 Server Commands:" -ForegroundColor Green
     Write-Host "  run-prod           : Start ServerV3 in Real Production Mode (YOLO + Hardware)"
-    Write-Host "  run-test           : Start ServerV3 in Diagnostic / Simulator Mode"
+    Write-Host "  run-test           : Start ServerV3 in Diagnostic Hardware Mode"
     Write-Host "  seed-demo          : Seed demo fleet data into SQLite database`n"
 
     Write-Host "🧹 Maintenance:" -ForegroundColor Green
@@ -183,14 +183,12 @@ switch ($Action) {
     "run-test" {
         Ensure-WebBuild
         Write-Host "`n========================================================" -ForegroundColor Cyan
-        Write-Host " [RUN] Starting ServerV3 in TEST / SIMULATOR Mode" -ForegroundColor Magenta
+        Write-Host " [RUN] Starting ServerV3 in Diagnostic Hardware Mode" -ForegroundColor Magenta
         Write-Host "========================================================" -ForegroundColor Cyan
         Write-Host "  • Diagnostics : http://localhost:8000/test" -ForegroundColor Yellow
         Write-Host "  • Dashboard   : http://localhost:8000/dashboard" -ForegroundColor Yellow
         Write-Host "  • API Docs    : http://localhost:8000/docs" -ForegroundColor Yellow
         Write-Host "--------------------------------------------------------" -ForegroundColor Gray
-        $env:TEST_SIM = "1"
-        $env:MOCK = "1"
         Set-Location "$ProjectRoot\ServerV3"
         $py = Get-PythonCmd
         if ($py.Count -gt 1) { & $py[0] $py[1] main.py } else { & $py[0] main.py }

@@ -37,7 +37,7 @@ namespace SystemConfig
     constexpr uint8_t  AI_RETRY_COUNT          = 2;
 
     /// Minimum confidence to accept a classification; below this → REJECT.
-    constexpr float    AI_CONFIDENCE_THRESHOLD = 0.70f;
+    constexpr float    AI_CONFIDENCE_THRESHOLD = 0.50f;
 
     // ── WAIT_READY timeout ────────────────────────────────────────────────────
     /// If READY is not received from WROOM within this time, reset to IDLE.
@@ -45,11 +45,49 @@ namespace SystemConfig
 
     // ── WiFi ──────────────────────────────────────────────────────────────────
     /// Max time to wait for a single WiFi connect attempt.
-    constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
+    constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 10000;
 
     /// Delay between connection retries (boot-time, may use delay()).
     constexpr uint32_t WIFI_RETRY_DELAY_MS     = 500;
 
     /// Backoff cap for successive boot retries.
-    constexpr uint8_t  WIFI_MAX_RETRIES        = 5;
+    constexpr uint8_t  WIFI_MAX_RETRIES        = 2;
+
+    // ── SoftAP Provisioning Portal ────────────────────────────────────────────
+    /// AP SSID broadcast when provisioning portal is active.
+    constexpr const char* AP_SSID              = "SmartBasket-Setup";
+
+    /// AP password (open network when empty string; min 8 chars if set).
+    constexpr const char* AP_PASSWORD          = "12345678";
+
+    /// HTTP port for the captive portal web server.
+    /// NOTE: Port 80. The portal only runs while the STA is down, so it never
+    /// overlaps the STA-only TestServerCam (which binds 80 only when connected).
+    /// Users open http://192.168.4.1/.
+    constexpr uint16_t    AP_HTTP_PORT         = 8080;
+
+    /// AP stays active for this duration if no credentials are submitted (ms).
+    /// After timeout, AP is stopped and normal reconnect resumes.
+    constexpr uint32_t    AP_PORTAL_TIMEOUT_MS = 120000;   // 2 minutes
+
+    /// Maximum time to wait while joining the user-supplied Wi-Fi during a
+    /// "test connection" probe (ms). Short to limit shared-radio disruption.
+    constexpr uint32_t    AP_TEST_JOIN_TIMEOUT_MS = 5000;
+
+    /// HTTP timeout for the server health-check probe (GET <server>/health).
+    constexpr uint32_t    AP_TEST_HTTP_TIMEOUT_MS = 4000;
+
+    // ── NVS Namespace ─────────────────────────────────────────────────────────
+    /// Preferences namespace for persisted Wi-Fi credentials.
+    constexpr const char* NVS_NAMESPACE        = "wifi_cfg";
+    constexpr const char* NVS_KEY_SSID         = "ssid";
+    constexpr const char* NVS_KEY_PASS         = "password";
+    constexpr const char* NVS_KEY_SERVER       = "server_url";
+
+    // ── FreeRTOS Tasks ────────────────────────────────────────────────────────
+    /// Stack size (bytes) for the Core 0 network/provisioning task.
+    constexpr uint32_t    NET_TASK_STACK       = 12288;
+
+    /// Stack size (bytes) for the Core 1 vision/UART task.
+    constexpr uint32_t    VISION_TASK_STACK    = 8192;
 }

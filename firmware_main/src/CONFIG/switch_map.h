@@ -9,34 +9,34 @@
 
 enum class SwitchId : uint8_t
 {
-    SERVO_CAN_OPEN = 0,
-    SERVO_CAN_CLOSE,
-    SERVO_GLASS_OPEN,
-    SERVO_GLASS_CLOSE,
-    SERVO_BOTTLE_OPEN,
-    SERVO_BOTTLE_CLOSE,
+    SERVO_DOOR1_OPEN = 0,
+    SERVO_DOOR1_CLOSE,
+    SERVO_DOOR2_OPEN,
+    SERVO_DOOR2_CLOSE,
+    SERVO_DOOR3_OPEN,
+    SERVO_DOOR3_CLOSE,
     COUNT
 };
 
 namespace SwitchMap
 {
-    constexpr uint8_t PIN_SERVO_CAN_OPEN      = Pins::SWITCH_CAN_OPEN_PIN;
-    constexpr uint8_t PIN_SERVO_CAN_CLOSE     = Pins::SWITCH_CAN_CLOSE_PIN;
-    constexpr uint8_t PIN_SERVO_GLASS_OPEN    = Pins::SWITCH_GLASS_OPEN_PIN;
-    constexpr uint8_t PIN_SERVO_GLASS_CLOSE   = Pins::SWITCH_GLASS_CLOSE_PIN;
-    constexpr uint8_t PIN_SERVO_BOTTLE_OPEN   = Pins::SWITCH_BOTTLE_OPEN_PIN;
-    constexpr uint8_t PIN_SERVO_BOTTLE_CLOSE  = Pins::SWITCH_BOTTLE_CLOSE_PIN;
+    constexpr uint8_t PIN_SERVO_DOOR1_OPEN      = Pins::SWITCH_DOOR1_OPEN_PIN;
+    constexpr uint8_t PIN_SERVO_DOOR1_CLOSE     = Pins::SWITCH_DOOR1_CLOSE_PIN;
+    constexpr uint8_t PIN_SERVO_DOOR2_OPEN      = Pins::SWITCH_DOOR2_OPEN_PIN;
+    constexpr uint8_t PIN_SERVO_DOOR2_CLOSE     = Pins::SWITCH_DOOR2_CLOSE_PIN;
+    constexpr uint8_t PIN_SERVO_DOOR3_OPEN      = Pins::SWITCH_DOOR3_OPEN_PIN;
+    constexpr uint8_t PIN_SERVO_DOOR3_CLOSE     = Pins::SWITCH_DOOR3_CLOSE_PIN;
 
     inline uint8_t getPin(SwitchId id)
     {
         switch (id)
         {
-            case SwitchId::SERVO_CAN_OPEN:      return PIN_SERVO_CAN_OPEN;
-            case SwitchId::SERVO_CAN_CLOSE:     return PIN_SERVO_CAN_CLOSE;
-            case SwitchId::SERVO_GLASS_OPEN:    return PIN_SERVO_GLASS_OPEN;
-            case SwitchId::SERVO_GLASS_CLOSE:   return PIN_SERVO_GLASS_CLOSE;
-            case SwitchId::SERVO_BOTTLE_OPEN:   return PIN_SERVO_BOTTLE_OPEN;
-            case SwitchId::SERVO_BOTTLE_CLOSE:  return PIN_SERVO_BOTTLE_CLOSE;
+            case SwitchId::SERVO_DOOR1_OPEN:      return PIN_SERVO_DOOR1_OPEN;
+            case SwitchId::SERVO_DOOR1_CLOSE:     return PIN_SERVO_DOOR1_CLOSE;
+            case SwitchId::SERVO_DOOR2_OPEN:      return PIN_SERVO_DOOR2_OPEN;
+            case SwitchId::SERVO_DOOR2_CLOSE:     return PIN_SERVO_DOOR2_CLOSE;
+            case SwitchId::SERVO_DOOR3_OPEN:      return PIN_SERVO_DOOR3_OPEN;
+            case SwitchId::SERVO_DOOR3_CLOSE:     return PIN_SERVO_DOOR3_CLOSE;
             default: return 0xFF;
         }
     }

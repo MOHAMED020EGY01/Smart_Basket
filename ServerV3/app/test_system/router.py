@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import time
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -11,7 +14,6 @@ from fastapi.responses import PlainTextResponse
 from app.test_system.config import test_settings
 from app.test_system.client import DEVICE_CLIENT
 from app.test_system.reporter import RESULT_STORE
-from app.test_system.simulator import SIMULATOR
 from app.core.routes import LATEST_BASKET_TELEMETRY
 
 logger = logging.getLogger("TEST_API")
@@ -33,7 +35,7 @@ async def get_devices() -> dict[str, Any]:
 
     return {
         "ok": True,
-        "simulator_mode": test_settings.SIM,
+        "simulator_mode": False,
         "wroom": {
             "reachable": wroom_res.get("ok", False),
             "host": test_settings.WROOM_HOST,
@@ -90,15 +92,12 @@ async def set_mode(action: str) -> dict[str, Any]:
 
 @router.post("/stop")
 async def emergency_stop() -> dict[str, Any]:
-    """Emergency stop broadcast to all devices."""
-    wroom_task = DEVICE_CLIENT.wroom_post("/test/stop")
-    cam_task = DEVICE_CLIENT.cam_post("/test/stop")
-    wroom_res, cam_res = await asyncio.gather(wroom_task, cam_task)
+    """Emergency stop broadcast to all devices via the single CAM gateway."""
+    res = await DEVICE_CLIENT.cam_post("/test/stop")
     return {
-        "ok": True,
-        "message": "STOP command dispatched to all devices",
-        "wroom": wroom_res,
-        "cam": cam_res,
+        "ok": res.get("ok", False),
+        "message": "Emergency stop broadcasted via CAM gateway",
+        "details": res,
     }
 
 
@@ -121,12 +120,12 @@ async def get_switches() -> dict[str, Any]:
             "message": "Switches served from live Microbus cache (Normal Mode - 0% UART overhead)",
             "details": {
                 "switches": {
-                    "can_open": {"pin": 18, "pressed": bool(sw.get("co", 0))},
-                    "can_close": {"pin": 19, "pressed": bool(sw.get("cc", 1))},
-                    "glass_open": {"pin": 23, "pressed": bool(sw.get("go", 0))},
-                    "glass_close": {"pin": 4, "pressed": bool(sw.get("gc", 1))},
-                    "bottle_open": {"pin": 13, "pressed": bool(sw.get("bo", 0))},
-                    "bottle_close": {"pin": 14, "pressed": bool(sw.get("bc", 1))},
+                    "door1_open": {"pin": 18, "pressed": bool(sw.get("d1o", 0))},
+                    "door1_close": {"pin": 19, "pressed": bool(sw.get("d1c", 1))},
+                    "door2_open": {"pin": 23, "pressed": bool(sw.get("d2o", 0))},
+                    "door2_close": {"pin": 4, "pressed": bool(sw.get("d2c", 1))},
+                    "door3_open": {"pin": 13, "pressed": bool(sw.get("d3o", 0))},
+                    "door3_close": {"pin": 14, "pressed": bool(sw.get("d3c", 1))},
                 }
             },
             "duration_ms": 0,
@@ -174,10 +173,29 @@ async def run_single_test(test_id: str, payload: dict[str, Any] | None = None) -
     elif test_id == "uart_cam_to_wroom":
         # Architecture: CAM is the gateway — UART to WROOM is internal. /test/uart/ping confirms CAM is up.
         res = await DEVICE_CLIENT.cam_post("/test/uart/ping")
+    elif test_id in ("flash", "camera_flash"):
+        action = payload.get("action", "blink")
+        res = await DEVICE_CLIENT.cam_post("/test/flash", payload={"action": action})
     else:
         raise HTTPException(status_code=400, detail=f"Unrecognized test_id: {test_id}")
 
     RESULT_STORE.update_result(test_id, res)
+    return res
+
+
+@router.post("/run/flash")
+async def run_flash_test_direct(request: Request) -> dict[str, Any]:
+    """Test camera flash LED (GPIO 4) on ESP32-CAM directly."""
+    payload = {}
+    try:
+        body = await request.body()
+        if body:
+            payload = json.loads(body)
+    except Exception:
+        pass
+    action = payload.get("action", "blink")
+    res = await DEVICE_CLIENT.cam_post("/test/flash", payload={"action": action})
+    RESULT_STORE.update_result("camera_flash", res)
     return res
 
 
@@ -259,8 +277,6 @@ async def get_camera_frame(save: bool = Query(False, description="Save frame to 
 
         saved_path = None
         if save and raw_bytes:
-            import time
-            from pathlib import Path
             img_dir = Path("test/image")
             img_dir.mkdir(parents=True, exist_ok=True)
             filename = f"capture_{time.strftime('%Y%m%d_%H%M%S')}_{int(time.time()*1000)%10000:04d}.jpg"
@@ -284,21 +300,7 @@ async def get_camera_frame(save: bool = Query(False, description="Save frame to 
             headers=resp_headers,
         )
     except Exception as exc:
-        logger.warning(f"Live CAM frame direct fetch skipped ({exc}), generating diagnostic frame.")
-        try:
-            raw_bytes, sim_headers = await SIMULATOR.cam_capture_jpeg()
-            return Response(
-                content=raw_bytes,
-                media_type="image/jpeg",
-                headers={
-                    "X-Capture-Time-Ms": "10",
-                    "X-Frame-Width": "640",
-                    "X-Frame-Height": "480",
-                    "Cache-Control": "no-store, no-cache, must-revalidate",
-                },
-            )
-        except Exception:
-            raise HTTPException(status_code=502, detail=f"Failed to capture frame from CAM: {exc}")
+        raise HTTPException(status_code=502, detail=f"Failed to capture frame from CAM: {exc}")
 
 
 # ------------------------------------------------------------------------------
@@ -308,9 +310,6 @@ async def get_camera_frame(save: bool = Query(False, description="Save frame to 
 async def set_wizard_target(payload: dict[str, str]) -> dict[str, Any]:
     """Sets which switch is being tested in the interactive wizard."""
     switch_name = payload.get("switch", "")
-    if test_settings.SIM:
-        SIMULATOR.wizard_active_switch = switch_name
-        SIMULATOR.wizard_press_time = asyncio.get_event_loop().time()
     return {"ok": True, "target_switch": switch_name}
 
 
@@ -344,7 +343,6 @@ async def download_markdown_report() -> PlainTextResponse:
 @router.get("/report/download/json")
 async def download_json_report() -> Response:
     """Returns downloadable JSON report."""
-    import json
     json_bytes = json.dumps(RESULT_STORE.get_all(), indent=2, ensure_ascii=False).encode("utf-8")
     return Response(
         content=json_bytes,

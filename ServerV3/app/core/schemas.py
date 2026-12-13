@@ -4,13 +4,15 @@ from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, Field
 
-HardwareClass = Literal["can", "glass", "bottle", "other"]
+HardwareClass = str
 
 
 class ScanResponse(BaseModel):
-    class_id: int = Field(..., description="0=can, 1=glass, 2=bottle, -1=other")
-    class_name: HardwareClass = Field(..., serialization_alias="class")
+    class_id: int = Field(..., description="Detected class index (or -1 if other/unrecognized)")
+    class_name: str = Field(..., serialization_alias="class", description="Detected class label from active model")
     confidence: float = Field(..., ge=0.0, le=1.0)
+    action: Literal["open", "reject"] = Field(default="open", description="Server decision: open or reject")
+    door: str | None = Field(default=None, description="Target door identifier to open: door1, door2, door3, or null")
 
     model_config = {
         "populate_by_name": True,
