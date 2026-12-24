@@ -110,7 +110,7 @@ The design is split across **four cooperating layers**: a physically air-gapped 
 | `21 / 22` | I²C SDA / SCL (PCF8574 LCD @ `0x27`) |
 | `33 / 32` | MP3 RX / TX (HardwareSerial → DFPlayer Mini) |
 
-> Door 1 and Door 2 servo/switch pins were swapped per [ADR-008](file:///d:/Project/Multi%20project%20integration/SmartBasket/Final_Project_V3/DOC/decisions/008-door1-door2-pin-swap.md).
+> Door 1 and Door 2 servo/switch pins were swapped per ADR-008 (`DOC/decisions/008-door1-door2-pin-swap.md`).
 
 ### ESP32-CAM (`firmware_cam/src/CONFIG/system_config.h`)
 
@@ -239,7 +239,7 @@ Every `POST /scan` runs the same pipeline:
 
 ## UART Protocol
 
-Defined once in [`shared/uart_protocol.h`](file:///d:/Project/Multi%20project%20integration/SmartBasket/Final_Project_V3/shared/uart_protocol.h) and shared by both firmwares. Text lines, `\n`-terminated, **115200 baud (8N1)**.
+Defined once in [`shared/uart_protocol.h`](shared/uart_protocol.h) and shared by both firmwares. Text lines, `\n`-terminated, **115200 baud (8N1)**.
 
 | Direction | Message | Meaning |
 |-----------|---------|---------|
@@ -255,7 +255,7 @@ Defined once in [`shared/uart_protocol.h`](file:///d:/Project/Multi%20project%20
 
 > Telemetry payload keys (`sw` snapshot): `d1o`/`d1c`, `d2o`/`d2c`, `d3o`/`d3c` for each door's open/close switch (`1` = pressed).
 
-The authoritative contract lives in [`DOC/architecture/PROTOCOL_CONTRACT.md`](file:///d:/Project/Multi%20project%20integration/SmartBasket/Final_Project_V3/DOC/architecture/PROTOCOL_CONTRACT.md) and must be updated in the same session as any interface change.
+The authoritative contract lives in `DOC/architecture/PROTOCOL_CONTRACT.md` and must be updated in the same session as any interface change.
 
 ---
 
@@ -503,7 +503,7 @@ Commands are delivered **at-least-once** via the `/sync` heartbeat response (pen
 
 ## Documentation
 
-Authoritative engineering documentation lives under [`DOC/`](file:///d:/Project/Multi%20project%20integration/SmartBasket/Final_Project_V3/DOC/0-INDEX.md):
+Authoritative engineering documentation lives under `DOC/`:
 
 | Folder | Focus |
 |--------|-------|
@@ -516,7 +516,7 @@ Authoritative engineering documentation lives under [`DOC/`](file:///d:/Project/
 | `DOC/changelog/` | Historical change log |
 | `DOC/report/` | Performance benchmarks & audits |
 
-Any change must follow [`AGENTS.md`](file:///d:/Project/Multi%20project%20integration/SmartBasket/Final_Project_V3/AGENTS.md): read the required files first, update the protocol contract on interface changes, record an ADR before architectural changes, and write a changelog entry.
+Any change must follow `AGENTS.md`: read the required files first, update the protocol contract on interface changes, record an ADR before architectural changes, and write a changelog entry.
 
 ---
 
